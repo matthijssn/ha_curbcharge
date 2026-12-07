@@ -280,6 +280,10 @@
           "maximum_price": "Maximum price per kWh",
           "maximum_price_currency": "Maximum-price currency",
           "ranking_preset": "Ranking preset",
+          "custom_distance_weight": "Custom distance weight",
+          "custom_price_weight": "Custom price weight",
+          "custom_availability_weight": "Custom availability weight",
+          "custom_power_weight": "Custom power weight",
           "allow_fallback": "Allow fallback",
           "unknown_data_policy": "Unknown-data policy"
         },
@@ -420,7 +424,8 @@
         "lowest_price": "Lowest price",
         "shortest_distance": "Shortest distance",
         "highest_availability": "Most available connectors",
-        "highest_power": "Highest connector power"
+        "highest_power": "Highest connector power",
+        "custom": "Custom"
       }
     },
     "personalization_unknown_data_policy": {

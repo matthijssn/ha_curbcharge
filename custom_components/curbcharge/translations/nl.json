@@ -420,7 +420,8 @@
         "lowest_price": "Laagste prijs",
         "shortest_distance": "Kortste afstand",
         "highest_availability": "Meeste beschikbare connectoren",
-        "highest_power": "Hoogste connectorvermogen"
+        "highest_power": "Hoogste connectorvermogen",
+        "custom": "Aangepast"
       }
     },
     "personalization_unknown_data_policy": {

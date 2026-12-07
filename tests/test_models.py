@@ -9,6 +9,10 @@ import pytest
 from custom_components.curbcharge.const import (
     CONF_ALLOW_FALLBACK,
     CONF_CONNECTOR_TYPE_IDS,
+    CONF_CUSTOM_AVAILABILITY_WEIGHT,
+    CONF_CUSTOM_DISTANCE_WEIGHT,
+    CONF_CUSTOM_POWER_WEIGHT,
+    CONF_CUSTOM_PRICE_WEIGHT,
     CONF_EV_ASSUMED_POWER_KW,
     CONF_EV_CAPACITY_ATTRIBUTE,
     CONF_EV_CAPACITY_ENTITY,
@@ -69,6 +73,10 @@ def _personalization_config(**overrides):
         CONF_MAXIMUM_PRICE: None,
         CONF_MAXIMUM_PRICE_CURRENCY: None,
         CONF_RANKING_PRESET: PersonalizationRankingPreset.BALANCED.value,
+        CONF_CUSTOM_DISTANCE_WEIGHT: 25.0,
+        CONF_CUSTOM_PRICE_WEIGHT: 25.0,
+        CONF_CUSTOM_AVAILABILITY_WEIGHT: 25.0,
+        CONF_CUSTOM_POWER_WEIGHT: 25.0,
         CONF_ALLOW_FALLBACK: True,
         CONF_UNKNOWN_DATA_POLICY: PersonalizationUnknownDataPolicy.EXCLUDE.value,
     }
@@ -152,6 +160,45 @@ def test_ev_estimate_settings_reject_invalid_values(overrides):
 
     with pytest.raises(ValueError):
         EVEstimateSettings.from_config(config)
+
+
+def test_personalization_profile_accepts_custom_weights():
+    config = _personalization_config()
+    config.update(
+        {
+            CONF_RANKING_PRESET: PersonalizationRankingPreset.CUSTOM.value,
+            CONF_CUSTOM_DISTANCE_WEIGHT: 50,
+            CONF_CUSTOM_PRICE_WEIGHT: 30,
+            CONF_CUSTOM_AVAILABILITY_WEIGHT: 10,
+            CONF_CUSTOM_POWER_WEIGHT: 10,
+        }
+    )
+
+    profile = PersonalizationProfile.from_config(config)
+
+    assert profile.ranking_preset is PersonalizationRankingPreset.CUSTOM
+    assert profile.custom_distance_weight == 50
+    assert PersonalizationProfile.from_config(profile.as_config()) == profile
+
+
+@pytest.mark.parametrize(
+    "weights",
+    (
+        {
+            CONF_CUSTOM_DISTANCE_WEIGHT: 0,
+            CONF_CUSTOM_PRICE_WEIGHT: 0,
+            CONF_CUSTOM_AVAILABILITY_WEIGHT: 0,
+            CONF_CUSTOM_POWER_WEIGHT: 0,
+        },
+        {CONF_CUSTOM_DISTANCE_WEIGHT: 101},
+        {CONF_CUSTOM_PRICE_WEIGHT: -1},
+    ),
+)
+def test_personalization_profile_rejects_invalid_custom_weights(weights):
+    config = _personalization_config(**weights)
+
+    with pytest.raises(ValueError):
+        PersonalizationProfile.from_config(config)
 
 
 def test_personalization_profile_round_trips_and_deduplicates_values():

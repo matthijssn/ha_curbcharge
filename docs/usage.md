@@ -481,8 +481,11 @@ Hard constraints are compatible connector type, minimum connector-group power,
 excluded operator, and maximum price in the specified currency; none is relaxed
 by fallback. Preferred operators are a soft first-choice tier. The fixed
 presets are **Balanced** (the existing Best nearby order), **Lowest price**,
-**Shortest distance**, **Highest availability**, and **Highest power**; custom
-weights and AC/DC mode filters are not supported. Lowest price compares only
+**Shortest distance**, **Highest availability**, **Highest power**, and
+**Custom**. Custom ranks known values with separate 0-100 distance, price,
+availability, and power weights; unknown values score zero, different currencies
+disable price comparison, and equal scores use the stable station identity.
+AC/DC mode filters are not supported. Lowest price compares only
 known prices when they share one currency; candidates with unknown prices sort
 after known prices in that case. If eligible prices have multiple currencies or
 none are known, the preset uses the Balanced order instead.
@@ -722,8 +725,10 @@ Connector type, minimum power, and availability must be satisfied by the same
 connector group. A fallback is used only when no full match exists and the
 profile allows it; unknown availability and known hard-constraint failures are
 never relaxed. The `reason` attribute retains its stable base-ranking meaning.
-The fixed presets are Balanced, Lowest price, Shortest distance, Highest
-availability, and Highest power. Preferred operators form the first-choice
+The presets are Balanced, Lowest price, Shortest distance, Highest
+availability, Highest power, and Custom. Custom weights range from 0 to 100;
+unknown values do not improve a score, mixed currencies disable price
+comparison, and stable identity breaks equal scores. Preferred operators form the first-choice
 tier; the selected preset ranks candidates within that tier. When no full match
 exists, eligible non-preferred or explicitly permitted unknown-data candidates
 may be used as fallback. Lowest price never compares different currencies; if

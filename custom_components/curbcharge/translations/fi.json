@@ -420,7 +420,8 @@
         "lowest_price": "Alin hinta",
         "shortest_distance": "Lyhin etäisyys",
         "highest_availability": "Eniten vapaita liittimiä",
-        "highest_power": "Suurin liitinteho"
+        "highest_power": "Suurin liitinteho",
+        "custom": "Mukautettu"
       }
     },
     "personalization_unknown_data_policy": {

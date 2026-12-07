@@ -420,7 +420,8 @@
         "lowest_price": "Lägsta pris",
         "shortest_distance": "Kortaste avstånd",
         "highest_availability": "Flest lediga laddkontakter",
-        "highest_power": "Högsta kontakteffekt"
+        "highest_power": "Högsta kontakteffekt",
+        "custom": "Anpassad"
       }
     },
     "personalization_unknown_data_policy": {

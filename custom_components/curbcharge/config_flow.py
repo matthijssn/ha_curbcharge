@@ -24,6 +24,10 @@ from .const import (
     CONF_API_TOKEN,
     CONF_CONNECTOR_TYPE_IDS,
     CONF_CONNECTOR_TYPES,
+    CONF_CUSTOM_AVAILABILITY_WEIGHT,
+    CONF_CUSTOM_DISTANCE_WEIGHT,
+    CONF_CUSTOM_POWER_WEIGHT,
+    CONF_CUSTOM_PRICE_WEIGHT,
     CONF_DEVICE_TRACKERS,
     CONF_ENTRY_NAME,
     CONF_EV_ASSUMED_POWER_KW,
@@ -512,6 +516,35 @@ def personalization_schema(profile: PersonalizationProfile) -> FlowSchema:
                 )
             ),
             vol.Required(
+                CONF_CUSTOM_DISTANCE_WEIGHT, default=profile.custom_distance_weight
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=100, step=1, mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Required(
+                CONF_CUSTOM_PRICE_WEIGHT, default=profile.custom_price_weight
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=100, step=1, mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Required(
+                CONF_CUSTOM_AVAILABILITY_WEIGHT,
+                default=profile.custom_availability_weight,
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=100, step=1, mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Required(
+                CONF_CUSTOM_POWER_WEIGHT, default=profile.custom_power_weight
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=100, step=1, mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Required(
                 CONF_ALLOW_FALLBACK, default=profile.allow_fallback
             ): selector.BooleanSelector(),
             vol.Required(
@@ -660,6 +693,14 @@ def _personalization_profile_from_input(
             CONF_RANKING_PRESET: user_input.get(
                 CONF_RANKING_PRESET, PersonalizationRankingPreset.BALANCED.value
             ),
+            CONF_CUSTOM_DISTANCE_WEIGHT: user_input.get(
+                CONF_CUSTOM_DISTANCE_WEIGHT, 25.0
+            ),
+            CONF_CUSTOM_PRICE_WEIGHT: user_input.get(CONF_CUSTOM_PRICE_WEIGHT, 25.0),
+            CONF_CUSTOM_AVAILABILITY_WEIGHT: user_input.get(
+                CONF_CUSTOM_AVAILABILITY_WEIGHT, 25.0
+            ),
+            CONF_CUSTOM_POWER_WEIGHT: user_input.get(CONF_CUSTOM_POWER_WEIGHT, 25.0),
             CONF_ALLOW_FALLBACK: user_input.get(CONF_ALLOW_FALLBACK, True),
             CONF_UNKNOWN_DATA_POLICY: user_input.get(
                 CONF_UNKNOWN_DATA_POLICY,

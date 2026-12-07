@@ -17,6 +17,10 @@ from .const import (
     CONF_ALLOW_FALLBACK,
     CONF_CONNECTOR_TYPE_IDS,
     CONF_CONNECTOR_TYPES,
+    CONF_CUSTOM_AVAILABILITY_WEIGHT,
+    CONF_CUSTOM_DISTANCE_WEIGHT,
+    CONF_CUSTOM_POWER_WEIGHT,
+    CONF_CUSTOM_PRICE_WEIGHT,
     CONF_EV_ASSUMED_POWER_KW,
     CONF_EV_CAPACITY_ATTRIBUTE,
     CONF_EV_CAPACITY_ENTITY,
@@ -85,6 +89,7 @@ class PersonalizationRankingPreset(StrEnum):
     SHORTEST_DISTANCE = "shortest_distance"
     HIGHEST_AVAILABILITY = "highest_availability"
     HIGHEST_POWER = "highest_power"
+    CUSTOM = "custom"
 
 
 class PersonalizationUnknownDataPolicy(StrEnum):
@@ -299,6 +304,10 @@ class PersonalizationProfile:
     maximum_price: Decimal | None = None
     maximum_price_currency: str | None = None
     ranking_preset: PersonalizationRankingPreset = PersonalizationRankingPreset.BALANCED
+    custom_distance_weight: float = 25.0
+    custom_price_weight: float = 25.0
+    custom_availability_weight: float = 25.0
+    custom_power_weight: float = 25.0
     allow_fallback: bool = True
     unknown_data_policy: PersonalizationUnknownDataPolicy = (
         PersonalizationUnknownDataPolicy.EXCLUDE
@@ -326,7 +335,15 @@ class PersonalizationProfile:
             CONF_ALLOW_FALLBACK,
             CONF_UNKNOWN_DATA_POLICY,
         }
-        if set(data) != expected_keys:
+        weight_keys = {
+            CONF_CUSTOM_DISTANCE_WEIGHT,
+            CONF_CUSTOM_PRICE_WEIGHT,
+            CONF_CUSTOM_AVAILABILITY_WEIGHT,
+            CONF_CUSTOM_POWER_WEIGHT,
+        }
+        if not expected_keys.issubset(data) or set(data) - (
+            expected_keys | weight_keys
+        ):
             raise ValueError("Personalization profile has invalid fields")
 
         version = data[CONF_PERSONALIZATION_VERSION]
@@ -422,6 +439,32 @@ class PersonalizationProfile:
             ranking_preset = PersonalizationRankingPreset(raw_ranking_preset)
         except (TypeError, ValueError) as err:
             raise ValueError("Personalization ranking preset is invalid") from err
+
+        def custom_weight(field_name: str) -> float:
+            raw_weight = data.get(field_name, 25.0)
+            if isinstance(raw_weight, bool) or not isinstance(raw_weight, (int, float)):
+                raise ValueError("Personalization custom weight is invalid")
+            try:
+                weight = float(raw_weight)
+            except (OverflowError, ValueError) as err:
+                raise ValueError("Personalization custom weight is invalid") from err
+            if not math.isfinite(weight) or weight < 0 or weight > 100:
+                raise ValueError("Personalization custom weight is invalid")
+            return weight
+
+        custom_distance_weight = custom_weight(CONF_CUSTOM_DISTANCE_WEIGHT)
+        custom_price_weight = custom_weight(CONF_CUSTOM_PRICE_WEIGHT)
+        custom_availability_weight = custom_weight(CONF_CUSTOM_AVAILABILITY_WEIGHT)
+        custom_power_weight = custom_weight(CONF_CUSTOM_POWER_WEIGHT)
+        if (
+            custom_distance_weight
+            + custom_price_weight
+            + custom_availability_weight
+            + custom_power_weight
+            <= 0
+        ):
+            raise ValueError("Personalization custom weights must have a positive sum")
+
         raw_unknown_data_policy = data[CONF_UNKNOWN_DATA_POLICY]
         if not isinstance(raw_unknown_data_policy, str):
             raise ValueError("Personalization unknown-data policy is invalid")
@@ -444,6 +487,10 @@ class PersonalizationProfile:
             maximum_price=maximum_price,
             maximum_price_currency=raw_currency,
             ranking_preset=ranking_preset,
+            custom_distance_weight=custom_distance_weight,
+            custom_price_weight=custom_price_weight,
+            custom_availability_weight=custom_availability_weight,
+            custom_power_weight=custom_power_weight,
             allow_fallback=allow_fallback,
             unknown_data_policy=unknown_data_policy,
         )
@@ -468,6 +515,10 @@ class PersonalizationProfile:
             ),
             CONF_MAXIMUM_PRICE_CURRENCY: self.maximum_price_currency,
             CONF_RANKING_PRESET: self.ranking_preset.value,
+            CONF_CUSTOM_DISTANCE_WEIGHT: self.custom_distance_weight,
+            CONF_CUSTOM_PRICE_WEIGHT: self.custom_price_weight,
+            CONF_CUSTOM_AVAILABILITY_WEIGHT: self.custom_availability_weight,
+            CONF_CUSTOM_POWER_WEIGHT: self.custom_power_weight,
             CONF_ALLOW_FALLBACK: self.allow_fallback,
             CONF_UNKNOWN_DATA_POLICY: self.unknown_data_policy.value,
         }

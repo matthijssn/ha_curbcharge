@@ -420,7 +420,8 @@
         "lowest_price": "Prix le plus bas",
         "shortest_distance": "Distance la plus courte",
         "highest_availability": "Le plus de connecteurs disponibles",
-        "highest_power": "Puissance de connecteur la plus élevée"
+        "highest_power": "Puissance de connecteur la plus élevée",
+        "custom": "Personnalisé"
       }
     },
     "personalization_unknown_data_policy": {

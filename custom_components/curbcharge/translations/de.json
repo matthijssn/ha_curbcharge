@@ -420,7 +420,8 @@
         "lowest_price": "Niedrigster Preis",
         "shortest_distance": "Kürzeste Entfernung",
         "highest_availability": "Meiste verfügbare Anschlüsse",
-        "highest_power": "Höchste Anschlussleistung"
+        "highest_power": "Höchste Anschlussleistung",
+        "custom": "Benutzerdefiniert"
       }
     },
     "personalization_unknown_data_policy": {

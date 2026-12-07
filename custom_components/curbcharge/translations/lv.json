@@ -420,7 +420,8 @@
         "lowest_price": "Zemākā cena",
         "shortest_distance": "Mazākais attālums",
         "highest_availability": "Visvairāk pieejamo savienotāju",
-        "highest_power": "Lielākā savienotāja jauda"
+        "highest_power": "Lielākā savienotāja jauda",
+        "custom": "Pielāgots"
       }
     },
     "personalization_unknown_data_policy": {
