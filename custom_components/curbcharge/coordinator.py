@@ -999,6 +999,8 @@ def _rank_personalized_candidates(
                 if value is None:
                     continue
                 numeric = float(value)
+                if not isfinite(numeric) or numeric < 0:
+                    continue
                 low, high = ranges[name]
                 normalized = 1.0 if high == low else (numeric - low) / (high - low)
                 if not higher:
