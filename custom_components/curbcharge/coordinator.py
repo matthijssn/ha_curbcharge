@@ -954,90 +954,68 @@ def _rank_personalized_candidates(
         )
 
     if profile.ranking_preset is PersonalizationRankingPreset.CUSTOM:
-        known_distances = [
-            candidate.distance_m
-            for candidate in ranking_candidates
-            if isinstance(candidate.distance_m, (int, float))
-            and isfinite(candidate.distance_m)
-            and candidate.distance_m >= 0
-        ]
-        known_availability = [
-            candidate.available_connectors
-            for candidate in ranking_candidates
-            if isinstance(candidate.available_connectors, int)
-            and candidate.available_connectors >= 0
-        ]
-        known_power = [
-            candidate.max_power_kw
-            for candidate in ranking_candidates
-            if isinstance(candidate.max_power_kw, (int, float))
-            and isfinite(candidate.max_power_kw)
-            and candidate.max_power_kw >= 0
-        ]
-        known_prices = [
-            candidate.known_price[1]
+        currencies = {
+            candidate.known_price[0]
             for candidate in ranking_candidates
             if candidate.known_price is not None
-        ]
-        price_comparable = (
-            len(
-                {
-                    candidate.known_price[0]
-                    for candidate in ranking_candidates
-                    if candidate.known_price is not None
-                }
-            )
-            <= 1
+        }
+        price_comparable = len(currencies) <= 1
+        fields = (
+            (
+                "distance",
+                lambda candidate: candidate.distance_m,
+                profile.custom_distance_weight,
+                False,
+            ),
+            (
+                "price",
+                lambda candidate: (
+                    candidate.known_price[1] if candidate.known_price else None
+                ),
+                profile.custom_price_weight,
+                False,
+            ),
+            (
+                "availability",
+                lambda candidate: candidate.available_connectors,
+                profile.custom_availability_weight,
+                True,
+            ),
+            (
+                "power",
+                lambda candidate: candidate.max_power_kw,
+                profile.custom_power_weight,
+                True,
+            ),
         )
-
-        def normalized(
-            value: float | Decimal | None, known: list, *, higher: bool
-        ) -> float:
-            if value is None or known == []:
-                return 0.0
-            numeric = float(value)
-            if not isfinite(numeric):
-                return 0.0
-            low = float(min(known))
-            high = float(max(known))
-            if high == low:
-                return 1.0
-            score = (numeric - low) / (high - low)
-            return score if higher else 1.0 - score
+        ranges = {}
+        for name, getter, _weight, _higher in fields:
+            values = [
+                float(value)
+                for candidate in ranking_candidates
+                if (value := getter(candidate)) is not None
+                and isfinite(float(value))
+                and float(value) >= 0
+            ]
+            ranges[name] = (min(values), max(values)) if values else (0.0, 0.0)
 
         def custom_score(candidate: _RecommendationCandidate) -> float:
-            distance = normalized(
-                candidate.distance_m,
-                known_distances,
-                higher=False,
-            )
-            price = (
-                normalized(candidate.known_price[1], known_prices, higher=False)
-                if price_comparable and candidate.known_price is not None
-                else 0.0
-            )
-            availability = normalized(
-                candidate.available_connectors,
-                known_availability,
-                higher=True,
-            )
-            power = normalized(candidate.max_power_kw, known_power, higher=True)
-            total_weight = (
-                profile.custom_distance_weight
-                + profile.custom_price_weight
-                + profile.custom_availability_weight
-                + profile.custom_power_weight
-            )
-            if not price_comparable:
-                total_weight -= profile.custom_price_weight
-            if total_weight <= 0:
-                return 0.0
-            return (
-                profile.custom_distance_weight * distance
-                + profile.custom_price_weight * price
-                + profile.custom_availability_weight * availability
-                + profile.custom_power_weight * power
-            ) / total_weight
+            score = 0.0
+            total_weight = 0.0
+            for name, getter, weight, higher in fields:
+                if name == "price" and not price_comparable:
+                    continue
+                value = getter(candidate)
+                if value is None:
+                    continue
+                numeric = float(value)
+                low, high = ranges[name]
+                normalized = 1.0 if high == low else (numeric - low) / (high - low)
+                if not higher:
+                    normalized = 1.0 - normalized
+                score += weight * normalized
+                total_weight += weight
+            return score / total_weight if total_weight else 0.0
 
         ranked_evaluations = sorted(
             evaluations,
