@@ -961,39 +961,29 @@ def _rank_personalized_candidates(
         }
         price_comparable = len(currencies) <= 1
         fields = (
-            (
-                "distance",
-                lambda candidate: candidate.distance_m,
-                profile.custom_distance_weight,
-                False,
-            ),
-            (
-                "price",
-                lambda candidate: (
-                    candidate.known_price[1] if candidate.known_price else None
-                ),
-                profile.custom_price_weight,
-                False,
-            ),
-            (
-                "availability",
-                lambda candidate: candidate.available_connectors,
-                profile.custom_availability_weight,
-                True,
-            ),
-            (
-                "power",
-                lambda candidate: candidate.max_power_kw,
-                profile.custom_power_weight,
-                True,
-            ),
+            ("distance", profile.custom_distance_weight, False),
+            ("price", profile.custom_price_weight, False),
+            ("availability", profile.custom_availability_weight, True),
+            ("power", profile.custom_power_weight, True),
         )
+
+        def custom_value(
+            candidate: _RecommendationCandidate, name: str
+        ) -> float | Decimal | int | None:
+            if name == "distance":
+                return candidate.distance_m
+            if name == "price":
+                return candidate.known_price[1] if candidate.known_price else None
+            if name == "availability":
+                return candidate.available_connectors
+            return candidate.max_power_kw
+
         ranges = {}
-        for name, getter, _weight, _higher in fields:
+        for name, _weight, _higher in fields:
             values = [
                 float(value)
                 for candidate in ranking_candidates
-                if (value := getter(candidate)) is not None
+                if (value := custom_value(candidate, name)) is not None
                 and isfinite(float(value))
                 and float(value) >= 0
             ]
@@ -1002,10 +992,10 @@ def _rank_personalized_candidates(
         def custom_score(candidate: _RecommendationCandidate) -> float:
             score = 0.0
             total_weight = 0.0
-            for name, getter, weight, higher in fields:
+            for name, weight, higher in fields:
                 if name == "price" and not price_comparable:
                     continue
-                value = getter(candidate)
+                value = custom_value(candidate, name)
                 if value is None:
                     continue
                 numeric = float(value)
