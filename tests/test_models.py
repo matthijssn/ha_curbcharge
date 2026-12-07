@@ -192,6 +192,8 @@ def test_personalization_profile_accepts_custom_weights():
         },
         {CONF_CUSTOM_DISTANCE_WEIGHT: 101},
         {CONF_CUSTOM_PRICE_WEIGHT: -1},
+        {CONF_CUSTOM_AVAILABILITY_WEIGHT: True},
+        {CONF_CUSTOM_POWER_WEIGHT: None},
     ),
 )
 def test_personalization_profile_rejects_invalid_custom_weights(weights):

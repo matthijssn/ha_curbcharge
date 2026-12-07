@@ -838,6 +838,38 @@ def test_custom_weighted_ranking_disables_mixed_currency_price_weight(
     assert results.personalized_reason == "custom_weighted"
 
 
+def test_custom_weighted_ranking_uses_stable_identity_for_unknown_ties(sample_stations):
+    first = replace(
+        _available_station(sample_stations[0]),
+        provider_id="NL-CUSTOM-A",
+        distance_m=None,
+        tariff=None,
+    )
+    second = replace(
+        _available_station(sample_stations[1]),
+        provider_id="NL-CUSTOM-Z",
+        distance_m=None,
+        tariff=None,
+    )
+    profile = _personalization_profile(
+        ranking_preset=PersonalizationRankingPreset.CUSTOM,
+    )
+
+    forward = evaluate_recommendations(
+        (second, first),
+        (second, first),
+        personalization_profile=profile,
+    )
+    reverse = evaluate_recommendations(
+        (first, second),
+        (first, second),
+        personalization_profile=profile,
+    )
+
+    assert forward.best_nearby.station is reverse.best_nearby.station
+    assert forward.best_nearby.station == first
+
+
 def test_personalized_ranking_uses_stable_identity_for_ties(sample_stations):
     first = _candidate(
         sample_stations[0],
