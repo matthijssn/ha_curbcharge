@@ -280,6 +280,10 @@
           "maximum_price": "Høyeste pris per kWh",
           "maximum_price_currency": "Valuta for høyeste pris",
           "ranking_preset": "Rangeringsvalg",
+          "custom_distance_weight": "Vekt for avstand",
+          "custom_price_weight": "Vekt for pris",
+          "custom_availability_weight": "Vekt for tilgjengelighet",
+          "custom_power_weight": "Vekt for effekt",
           "allow_fallback": "Tillat reservevalg",
           "unknown_data_policy": "Håndtering av ukjente data"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Skriv inn én leverandørkvalifisert referanse per linje i samme format som for foretrukne operatører. Utelukkelser omgås aldri ved reservevalg.",
           "maximum_price": "Valgfritt, ikke-negativt desimaltall. La feltet stå tomt for ingen prisgrense.",
           "maximum_price_currency": "Påkrevd når en høyeste pris er angitt. Skriv inn en valutakode med tre bokstaver, for eksempel EUR.",
-          "ranking_preset": "Velg et fast rangeringsmål. Egendefinerte vekter støttes ikke.",
+          "ranking_preset": "Velg et fast mål eller en tilpasset vektet kombinasjon.",
           "allow_fallback": "Tillat kvalifiserte kandidater som ikke er foretrukket, bare når det ikke finnes noen fullstendige treff.",
           "unknown_data_policy": "Velg om ukjente verdier for kontakt, effekt eller operatør kan tas med som reservevalg. Krav til kjent tilgjengelighet og kjente brudd på absolutte begrensninger lempes aldri."
         }
@@ -420,7 +424,8 @@
         "lowest_price": "Lavest pris",
         "shortest_distance": "Kortest avstand",
         "highest_availability": "Flest ledige ladekontakter",
-        "highest_power": "Høyest kontakteffekt"
+        "highest_power": "Høyest kontakteffekt",
+        "custom": "Tilpasset"
       }
     },
     "personalization_unknown_data_policy": {

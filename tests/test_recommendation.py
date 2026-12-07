@@ -760,6 +760,151 @@ def test_personalization_presets_rank_candidates_and_keep_balanced_order(
         assert evaluation.personalized_score == 100
 
 
+def test_custom_weighted_ranking_normalizes_known_values(sample_stations):
+    distant_cheap = _candidate(
+        sample_stations[0],
+        provider_id="NL-CUSTOM-A",
+        distance=100,
+        power=50,
+        count=1,
+        price="0.10",
+    )
+    close_expensive = _candidate(
+        sample_stations[1],
+        provider_id="NL-CUSTOM-Z",
+        distance=10,
+        power=150,
+        count=4,
+        price="0.30",
+    )
+    unknown = replace(
+        close_expensive,
+        provider_id="NL-CUSTOM-UNKNOWN",
+        distance_m=None,
+        tariff=None,
+    )
+    profile = _personalization_profile(
+        ranking_preset=PersonalizationRankingPreset.CUSTOM,
+        custom_distance_weight=100,
+        custom_price_weight=0,
+        custom_availability_weight=0,
+        custom_power_weight=0,
+    )
+
+    results = evaluate_recommendations(
+        (distant_cheap, close_expensive, unknown),
+        (distant_cheap, close_expensive, unknown),
+        personalization_profile=profile,
+    )
+
+    assert results.best_nearby.station is close_expensive
+    assert results.personalized_reason == "custom_weighted"
+
+
+def test_custom_weighted_ranking_disables_mixed_currency_price_weight(
+    sample_stations,
+):
+    euro = _candidate(
+        sample_stations[0],
+        provider_id="NL-CUSTOM-EUR",
+        distance=100,
+        power=50,
+        price="0.10",
+        currency="EUR",
+    )
+    dollar = _candidate(
+        sample_stations[1],
+        provider_id="NL-CUSTOM-USD",
+        distance=10,
+        power=150,
+        price="0.10",
+        currency="USD",
+    )
+    profile = _personalization_profile(
+        ranking_preset=PersonalizationRankingPreset.CUSTOM,
+        custom_distance_weight=0,
+        custom_price_weight=100,
+        custom_availability_weight=0,
+        custom_power_weight=0,
+    )
+
+    results = evaluate_recommendations(
+        (euro, dollar),
+        (euro, dollar),
+        personalization_profile=profile,
+    )
+
+    assert results.best_nearby.station is euro
+    assert results.personalized_reason == "custom_weighted"
+
+
+def test_custom_weighted_ranking_treats_infinite_values_as_unknown(sample_stations):
+    finite = _candidate(
+        sample_stations[0],
+        provider_id="NL-CUSTOM-FINITE",
+        distance=10,
+        power=50,
+        price="0.20",
+    )
+    infinite = replace(
+        _candidate(
+            sample_stations[1],
+            provider_id="NL-CUSTOM-INFINITE",
+            distance=100,
+            power=150,
+            price="0.10",
+        ),
+        distance_m=float("inf"),
+    )
+    profile = _personalization_profile(
+        ranking_preset=PersonalizationRankingPreset.CUSTOM,
+        custom_distance_weight=100,
+        custom_price_weight=0,
+        custom_availability_weight=0,
+        custom_power_weight=0,
+    )
+
+    results = evaluate_recommendations(
+        (finite, infinite),
+        (finite, infinite),
+        personalization_profile=profile,
+    )
+
+    assert results.best_nearby.station is finite
+
+
+def test_custom_weighted_ranking_uses_stable_identity_for_unknown_ties(sample_stations):
+    first = replace(
+        _available_station(sample_stations[0]),
+        provider_id="NL-CUSTOM-A",
+        distance_m=None,
+        tariff=None,
+    )
+    second = replace(
+        _available_station(sample_stations[1]),
+        provider_id="NL-CUSTOM-Z",
+        distance_m=None,
+        tariff=None,
+    )
+    profile = _personalization_profile(
+        ranking_preset=PersonalizationRankingPreset.CUSTOM,
+    )
+
+    forward = evaluate_recommendations(
+        (second, first),
+        (second, first),
+        personalization_profile=profile,
+    )
+    reverse = evaluate_recommendations(
+        (first, second),
+        (first, second),
+        personalization_profile=profile,
+    )
+
+    assert forward.best_nearby.station is reverse.best_nearby.station
+    assert forward.best_nearby.station == first
+
+
 def test_personalized_ranking_uses_stable_identity_for_ties(sample_stations):
     first = _candidate(
         sample_stations[0],

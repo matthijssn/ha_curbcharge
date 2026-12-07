@@ -18,6 +18,10 @@ from custom_components.curbcharge.const import (
     CONF_API_TOKEN,
     CONF_CONNECTOR_TYPE_IDS,
     CONF_CONNECTOR_TYPES,
+    CONF_CUSTOM_AVAILABILITY_WEIGHT,
+    CONF_CUSTOM_DISTANCE_WEIGHT,
+    CONF_CUSTOM_POWER_WEIGHT,
+    CONF_CUSTOM_PRICE_WEIGHT,
     CONF_DEVICE_TRACKERS,
     CONF_ENTRY_NAME,
     CONF_EV_ASSUMED_POWER_KW,
@@ -1973,7 +1977,11 @@ async def test_options_flow_saves_versioned_personalization_profile(hass):
             CONF_EXCLUDED_OPERATORS: "ndw_dot_nl:OTHER",
             CONF_MAXIMUM_PRICE: "0.1200",
             CONF_MAXIMUM_PRICE_CURRENCY: "eur",
-            CONF_RANKING_PRESET: PersonalizationRankingPreset.SHORTEST_DISTANCE.value,
+            CONF_RANKING_PRESET: PersonalizationRankingPreset.CUSTOM.value,
+            CONF_CUSTOM_DISTANCE_WEIGHT: 40,
+            CONF_CUSTOM_PRICE_WEIGHT: 30,
+            CONF_CUSTOM_AVAILABILITY_WEIGHT: 20,
+            CONF_CUSTOM_POWER_WEIGHT: 10,
             CONF_ALLOW_FALLBACK: False,
             CONF_UNKNOWN_DATA_POLICY: (
                 PersonalizationUnknownDataPolicy.ALLOW_FALLBACK.value
@@ -1992,6 +2000,11 @@ async def test_options_flow_saves_versioned_personalization_profile(hass):
     assert len(profile.preferred_operators) == 2
     assert profile.maximum_price == Decimal("0.1200")
     assert profile.maximum_price_currency == "EUR"
+    assert profile.ranking_preset is PersonalizationRankingPreset.CUSTOM
+    assert profile.custom_distance_weight == 40
+    assert profile.custom_price_weight == 30
+    assert profile.custom_availability_weight == 20
+    assert profile.custom_power_weight == 10
     assert profile.as_config()[CONF_MAXIMUM_PRICE] == "0.1200"
     assert entry.options[CONF_PERSONALIZATION][CONF_PERSONALIZATION_VERSION] == (
         PERSONALIZATION_PROFILE_VERSION

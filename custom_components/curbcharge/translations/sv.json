@@ -280,6 +280,10 @@
           "maximum_price": "Högsta pris per kWh",
           "maximum_price_currency": "Valuta för högsta pris",
           "ranking_preset": "Rangordningsalternativ",
+          "custom_distance_weight": "Vikt för avstånd",
+          "custom_price_weight": "Vikt för pris",
+          "custom_availability_weight": "Vikt för tillgänglighet",
+          "custom_power_weight": "Vikt för effekt",
           "allow_fallback": "Tillåt reservalternativ",
           "unknown_data_policy": "Hantering av okända data"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Ange en leverantörskvalificerad referens per rad i samma format som för föredragna operatörer. Uteslutningar kringgås aldrig av reservalternativ.",
           "maximum_price": "Valfritt, icke-negativt decimaltal. Lämna tomt om du inte vill ha något pristak.",
           "maximum_price_currency": "Krävs när ett högsta pris anges. Ange en valutakod med tre bokstäver, till exempel EUR.",
-          "ranking_preset": "Välj ett fast mål för rangordningen. Egna vikter stöds inte.",
+          "ranking_preset": "Välj ett fast mål eller en anpassad viktad kombination.",
           "allow_fallback": "Tillåt godtagbara kandidater som inte är föredragna endast när ingen fullständig matchning finns.",
           "unknown_data_policy": "Välj om okända värden för kontakt, effekt eller operatör får ingå bland reservalternativen. Krav på känd tillgänglighet och kända överträdelser av absoluta begränsningar lättas aldrig."
         }
@@ -420,7 +424,8 @@
         "lowest_price": "Lägsta pris",
         "shortest_distance": "Kortaste avstånd",
         "highest_availability": "Flest lediga laddkontakter",
-        "highest_power": "Högsta kontakteffekt"
+        "highest_power": "Högsta kontakteffekt",
+        "custom": "Anpassad"
       }
     },
     "personalization_unknown_data_policy": {

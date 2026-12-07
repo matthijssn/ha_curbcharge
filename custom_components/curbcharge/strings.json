@@ -280,6 +280,10 @@
           "maximum_price": "Maximum price per kWh",
           "maximum_price_currency": "Maximum-price currency",
           "ranking_preset": "Ranking preset",
+          "custom_distance_weight": "Custom distance weight",
+          "custom_price_weight": "Custom price weight",
+          "custom_availability_weight": "Custom availability weight",
+          "custom_power_weight": "Custom power weight",
           "allow_fallback": "Allow fallback",
           "unknown_data_policy": "Unknown-data policy"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Enter one provider-qualified reference per line using the same format as preferred operators. Matching exclusions are never bypassed by fallback.",
           "maximum_price": "Optional nonnegative decimal amount. Leave blank for no price cap.",
           "maximum_price_currency": "Required with a maximum price; enter a three-letter currency code such as EUR.",
-          "ranking_preset": "Choose a fixed ranking objective; custom weights are not supported.",
+          "ranking_preset": "Choose a fixed objective or a custom weighted combination.",
           "allow_fallback": "Allow eligible non-preferred candidates only when no full match exists.",
           "unknown_data_policy": "Choose whether unknown connector, power, or operator values may enter fallback results. Unknown availability and known hard-constraint failures are never relaxed."
         }
@@ -420,7 +424,8 @@
         "lowest_price": "Lowest price",
         "shortest_distance": "Shortest distance",
         "highest_availability": "Most available connectors",
-        "highest_power": "Highest connector power"
+        "highest_power": "Highest connector power",
+        "custom": "Custom"
       }
     },
     "personalization_unknown_data_policy": {

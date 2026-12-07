@@ -280,6 +280,10 @@
           "maximum_price": "Maximumprijs per kWh",
           "maximum_price_currency": "Valuta voor maximumprijs",
           "ranking_preset": "Rangschikkingsprofiel",
+          "custom_distance_weight": "Gewicht afstand",
+          "custom_price_weight": "Gewicht prijs",
+          "custom_availability_weight": "Gewicht beschikbaarheid",
+          "custom_power_weight": "Gewicht vermogen",
           "allow_fallback": "Terugval toestaan",
           "unknown_data_policy": "Beleid voor onbekende gegevens"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Voer per regel één providerreferentie in met hetzelfde formaat als bij voorkeursbeheerders. Uitsluitingen worden nooit door terugval omzeild.",
           "maximum_price": "Optioneel niet-negatief decimaal bedrag. Laat leeg voor geen prijsmaximum.",
           "maximum_price_currency": "Verplicht bij een maximumprijs; voer een valutacode van drie letters in, zoals EUR.",
-          "ranking_preset": "Kies een vast rangschikkingsdoel; aangepaste gewichten worden niet ondersteund.",
+          "ranking_preset": "Kies een vast doel of een aangepaste gewogen combinatie.",
           "allow_fallback": "Sta geschikte niet-voorkeursopties alleen toe als er geen volledige match is.",
           "unknown_data_policy": "Kies of onbekende connector-, vermogens- of beheerdersgegevens als terugval mogen worden gebruikt. Onbekende beschikbaarheid en bekende harde beperkingen worden nooit versoepeld."
         }
@@ -420,7 +424,8 @@
         "lowest_price": "Laagste prijs",
         "shortest_distance": "Kortste afstand",
         "highest_availability": "Meeste beschikbare connectoren",
-        "highest_power": "Hoogste connectorvermogen"
+        "highest_power": "Hoogste connectorvermogen",
+        "custom": "Aangepast"
       }
     },
     "personalization_unknown_data_policy": {

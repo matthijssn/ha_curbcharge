@@ -280,6 +280,10 @@
           "maximum_price": "Höchstpreis pro kWh",
           "maximum_price_currency": "Währung des Höchstpreises",
           "ranking_preset": "Rangfolge-Voreinstellung",
+          "custom_distance_weight": "Gewichtung der Entfernung",
+          "custom_price_weight": "Gewichtung des Preises",
+          "custom_availability_weight": "Gewichtung der Verfügbarkeit",
+          "custom_power_weight": "Gewichtung der Leistung",
           "allow_fallback": "Ausweichoptionen zulassen",
           "unknown_data_policy": "Richtlinie für unbekannte Daten"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Pro Zeile eine anbieterbezogene Referenz im selben Format wie bei bevorzugten Betreibern eingeben. Ausschlüsse werden durch Ausweichoptionen niemals umgangen.",
           "maximum_price": "Optionaler nicht negativer Dezimalbetrag. Leer lassen, wenn kein Preislimit gelten soll.",
           "maximum_price_currency": "Bei einem Höchstpreis erforderlich; einen dreistelligen Währungscode wie EUR eingeben.",
-          "ranking_preset": "Ein festes Rangfolgeziel auswählen; benutzerdefinierte Gewichtungen werden nicht unterstützt.",
+          "ranking_preset": "Ein festes Ziel oder eine benutzerdefinierte Gewichtung auswählen.",
           "allow_fallback": "Zulässige nicht bevorzugte Kandidaten nur dann zulassen, wenn keine vollständige Übereinstimmung vorhanden ist.",
           "unknown_data_policy": "Festlegen, ob unbekannte Anschluss-, Leistungs- oder Betreiberdaten als Ausweichoption verwendet werden dürfen. Unbekannte Verfügbarkeit und bekannte harte Einschränkungen werden nie gelockert."
         }
@@ -420,7 +424,8 @@
         "lowest_price": "Niedrigster Preis",
         "shortest_distance": "Kürzeste Entfernung",
         "highest_availability": "Meiste verfügbare Anschlüsse",
-        "highest_power": "Höchste Anschlussleistung"
+        "highest_power": "Höchste Anschlussleistung",
+        "custom": "Benutzerdefiniert"
       }
     },
     "personalization_unknown_data_policy": {

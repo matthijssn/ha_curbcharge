@@ -953,6 +953,71 @@ def _rank_personalized_candidates(
             reason or "balanced",
         )
 
+    if profile.ranking_preset is PersonalizationRankingPreset.CUSTOM:
+        currencies = {
+            candidate.known_price[0]
+            for candidate in ranking_candidates
+            if candidate.known_price is not None
+        }
+        price_comparable = len(currencies) <= 1
+        fields = (
+            ("distance", profile.custom_distance_weight, False),
+            ("price", profile.custom_price_weight, False),
+            ("availability", profile.custom_availability_weight, True),
+            ("power", profile.custom_power_weight, True),
+        )
+
+        def custom_value(
+            candidate: _RecommendationCandidate, name: str
+        ) -> float | Decimal | int | None:
+            if name == "distance":
+                return candidate.distance_m
+            if name == "price":
+                return candidate.known_price[1] if candidate.known_price else None
+            if name == "availability":
+                return candidate.available_connectors
+            return candidate.max_power_kw
+
+        ranges = {}
+        for name, _weight, _higher in fields:
+            values = [
+                float(value)
+                for candidate in ranking_candidates
+                if (value := custom_value(candidate, name)) is not None
+                and isfinite(float(value))
+                and float(value) >= 0
+            ]
+            ranges[name] = (min(values), max(values)) if values else (0.0, 0.0)
+
+        def custom_score(candidate: _RecommendationCandidate) -> float:
+            score = 0.0
+            total_weight = 0.0
+            for name, weight, higher in fields:
+                if name == "price" and not price_comparable:
+                    continue
+                value = custom_value(candidate, name)
+                if value is None:
+                    continue
+                numeric = float(value)
+                if not isfinite(numeric) or numeric < 0:
+                    continue
+                low, high = ranges[name]
+                normalized = 1.0 if high == low else (numeric - low) / (high - low)
+                if not higher:
+                    normalized = 1.0 - normalized
+                score += weight * normalized
+                total_weight += weight
+            return score / total_weight if total_weight else 0.0
+
+        ranked_evaluations = sorted(
+            evaluations,
+            key=lambda evaluation: (
+                -custom_score(_personalized_ranking_candidate(evaluation)),
+                _station_identity_key(evaluation.candidate.station),
+            ),
+        )
+        return ranked_evaluations, "custom_weighted"
+
     currencies = {
         candidate.known_price[0]
         for candidate in ranking_candidates

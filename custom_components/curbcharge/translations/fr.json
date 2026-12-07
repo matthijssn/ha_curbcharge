@@ -280,6 +280,10 @@
           "maximum_price": "Prix maximum par kWh",
           "maximum_price_currency": "Devise du prix maximum",
           "ranking_preset": "Préréglage de classement",
+          "custom_distance_weight": "Poids de la distance",
+          "custom_price_weight": "Poids du prix",
+          "custom_availability_weight": "Poids de la disponibilité",
+          "custom_power_weight": "Poids de la puissance",
           "allow_fallback": "Autoriser le repli",
           "unknown_data_policy": "Politique des données inconnues"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Saisissez une référence fournisseur par ligne au même format que pour les opérateurs préférés. Le repli ne contourne jamais une exclusion.",
           "maximum_price": "Montant décimal facultatif et non négatif. Laissez vide pour ne pas fixer de plafond.",
           "maximum_price_currency": "Obligatoire avec un prix maximum ; saisissez un code devise de trois lettres, comme EUR.",
-          "ranking_preset": "Choisissez un objectif de classement fixe ; les pondérations personnalisées ne sont pas prises en charge.",
+          "ranking_preset": "Choisissez un objectif fixe ou une combinaison pondérée personnalisée.",
           "allow_fallback": "Autorise les candidats admissibles non préférés seulement en l'absence de correspondance complète.",
           "unknown_data_policy": "Choisissez si des données inconnues sur le connecteur, la puissance ou l'opérateur peuvent apparaître en repli. Une disponibilité inconnue et une contrainte stricte connue ne sont jamais ignorées."
         }
@@ -420,7 +424,8 @@
         "lowest_price": "Prix le plus bas",
         "shortest_distance": "Distance la plus courte",
         "highest_availability": "Le plus de connecteurs disponibles",
-        "highest_power": "Puissance de connecteur la plus élevée"
+        "highest_power": "Puissance de connecteur la plus élevée",
+        "custom": "Personnalisé"
       }
     },
     "personalization_unknown_data_policy": {

@@ -887,6 +887,9 @@ def _personalization_attributes(
         "personalization": {
             "enabled": True,
             "preset": profile.ranking_preset.value,
+            "ranking_reason": (
+                results.personalized_reason if results is not None else None
+            ),
             "match_status": match_status,
             "matched_connector_group": (
                 {
