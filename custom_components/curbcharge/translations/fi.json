@@ -280,6 +280,10 @@
           "maximum_price": "Enimmäishinta per kWh",
           "maximum_price_currency": "Enimmäishinnan valuutta",
           "ranking_preset": "Järjestyksen esiasetus",
+          "custom_distance_weight": "Etäisyyden painotus",
+          "custom_price_weight": "Hinnan painotus",
+          "custom_availability_weight": "Saatavuuden painotus",
+          "custom_power_weight": "Tehon painotus",
           "allow_fallback": "Salli varavaihtoehto",
           "unknown_data_policy": "Tuntemattoman tiedon käytäntö"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Syötä yksi palveluntarjoajakohtainen viite riviä kohden samassa muodossa kuin suositelluissa operaattoreissa. Täsmääviä poissulkemisia ei koskaan ohiteta varavaihtoehdolla.",
           "maximum_price": "Valinnainen ei-negatiivinen desimaaliarvo. Jätä tyhjäksi, jos hintakattoa ei haluta.",
           "maximum_price_currency": "Vaaditaan enimmäishinnan kanssa; syötä kolmikirjaiminen valuuttakoodi, kuten EUR.",
-          "ranking_preset": "Valitse kiinteä järjestystavoite; mukautettuja painotuksia ei tueta.",
+          "ranking_preset": "Valitse kiinteä tavoite tai mukautettu painotettu yhdistelmä.",
           "allow_fallback": "Salli kelvolliset ei-suositellut ehdokkaat vain, jos täydellistä täsmäystä ei löydy.",
           "unknown_data_policy": "Valitse, voivatko tuntemattomat liitin-, teho- tai operaattoriarvot päätyä varavaihtoehtoihin. Tuntematonta saatavuutta ja tunnettuja pakollisten ehtojen rikkomuksia ei koskaan lievennetä."
         }

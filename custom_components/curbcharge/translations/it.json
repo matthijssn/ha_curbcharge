@@ -280,6 +280,10 @@
           "maximum_price": "Prezzo massimo per kWh",
           "maximum_price_currency": "Valuta del prezzo massimo",
           "ranking_preset": "Criterio di classificazione",
+          "custom_distance_weight": "Peso della distanza",
+          "custom_price_weight": "Peso del prezzo",
+          "custom_availability_weight": "Peso della disponibilità",
+          "custom_power_weight": "Peso della potenza",
           "allow_fallback": "Consenti ripiego",
           "unknown_data_policy": "Criterio per dati sconosciuti"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Inserisci un riferimento qualificato dal fornitore per riga, con lo stesso formato degli operatori preferiti. Le esclusioni corrispondenti non vengono mai aggirate dal ripiego.",
           "maximum_price": "Importo decimale facoltativo non negativo. Lascia vuoto per nessun limite di prezzo.",
           "maximum_price_currency": "Obbligatorio con un prezzo massimo; inserisci un codice valuta di tre lettere come EUR.",
-          "ranking_preset": "Scegli un obiettivo di classificazione fisso; i pesi personalizzati non sono supportati.",
+          "ranking_preset": "Scegli un obiettivo fisso o una combinazione personalizzata.",
           "allow_fallback": "Consenti candidati idonei non preferiti solo quando non esiste una corrispondenza completa.",
           "unknown_data_policy": "Scegli se valori sconosciuti di connettore, potenza o operatore possono rientrare nei risultati di ripiego. La disponibilità sconosciuta e i vincoli rigidi non soddisfatti non vengono mai allentati."
         }

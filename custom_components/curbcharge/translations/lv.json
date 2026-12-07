@@ -280,6 +280,10 @@
           "maximum_price": "Maksimālā cena par kWh",
           "maximum_price_currency": "Maksimālās cenas valūta",
           "ranking_preset": "Sarindošanas režīms",
+          "custom_distance_weight": "Attāluma svars",
+          "custom_price_weight": "Cenas svars",
+          "custom_availability_weight": "Pieejamības svars",
+          "custom_power_weight": "Jaudas svars",
           "allow_fallback": "Atļaut rezerves atlasi",
           "unknown_data_policy": "Nezināmu datu politika"
         },
@@ -291,7 +295,7 @@
           "excluded_operators": "Katrā rindā ievadiet vienu operatora atsauci ar pakalpojumu sniedzēja prefiksu, izmantojot tādu pašu formātu kā vēlamajiem operatoriem. Rezerves atlase nekad neignorē izslēgtos operatorus.",
           "maximum_price": "Neobligāta nenegatīva decimālvērtība. Atstājiet tukšu, lai neierobežotu cenu.",
           "maximum_price_currency": "Nepieciešama kopā ar maksimālo cenu; ievadiet trīs burtu valūtas kodu, piemēram, EUR.",
-          "ranking_preset": "Izvēlieties fiksētu sarindošanas mērķi; pielāgoti svari netiek atbalstīti.",
+          "ranking_preset": "Izvēlieties fiksētu mērķi vai pielāgotu svērto kombināciju.",
           "allow_fallback": "Atļaut atbilstošus operatorus, kas nav vēlamie, tikai tad, ja nav pilnīgas atbilstības.",
           "unknown_data_policy": "Izvēlieties, vai rezerves rezultātos drīkst iekļaut nezināmus savienotāja, jaudas vai operatora datus. Nezināma pieejamība un zināmi obligāto ierobežojumu pārkāpumi nekad netiek atviegloti."
         }

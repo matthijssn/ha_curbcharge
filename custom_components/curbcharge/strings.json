@@ -295,7 +295,7 @@
           "excluded_operators": "Enter one provider-qualified reference per line using the same format as preferred operators. Matching exclusions are never bypassed by fallback.",
           "maximum_price": "Optional nonnegative decimal amount. Leave blank for no price cap.",
           "maximum_price_currency": "Required with a maximum price; enter a three-letter currency code such as EUR.",
-          "ranking_preset": "Choose a fixed ranking objective; custom weights are not supported.",
+          "ranking_preset": "Choose a fixed objective or a custom weighted combination.",
           "allow_fallback": "Allow eligible non-preferred candidates only when no full match exists.",
           "unknown_data_policy": "Choose whether unknown connector, power, or operator values may enter fallback results. Unknown availability and known hard-constraint failures are never relaxed."
         }
