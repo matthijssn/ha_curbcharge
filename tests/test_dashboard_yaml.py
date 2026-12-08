@@ -144,6 +144,22 @@ def test_documented_dashboard_examples_parse_and_link_to_canonical_files():
     assert "custom:auto-entities" in optional_section
 
 
+def test_documented_departure_reminder_handles_no_available_favorites(hass):
+    guide = GUIDE_PATH.read_text(encoding="utf-8")
+    config = _yaml_block_containing(guide, "charging_departure_reminders:")
+    inputs = config["automation"][0]["use_blueprint"]["input"]
+    message = inputs["notification_action"][0]["data"]["message"]
+    rendered = Template(message, hass).async_render(
+        {
+            "reason": "no_suitable_available_favorite",
+            "available_favorites": [],
+            "latest_leave": "2026-12-01T09:45:00+00:00",
+        }
+    )
+    assert "No selected favorite currently reports suitable availability." in rendered
+    assert "No charger is reserved." in rendered
+
+
 def test_documented_personalization_templates_and_trigger_parse():
     guide = GUIDE_PATH.read_text(encoding="utf-8")
     section = guide.split("### Personalization templates and triggers", 1)[1].split(

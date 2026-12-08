@@ -24,6 +24,9 @@ from .const import (
     CONF_EV_ASSUMED_POWER_KW,
     CONF_EV_CAPACITY_ATTRIBUTE,
     CONF_EV_CAPACITY_ENTITY,
+    CONF_EV_DEPARTURE_BUFFER,
+    CONF_EV_DEPARTURE_ENTITY,
+    CONF_EV_DEPARTURE_FAVOURITES,
     CONF_EV_POWER_ATTRIBUTE,
     CONF_EV_POWER_ENTITY,
     CONF_EV_SOC_ATTRIBUTE,
@@ -111,6 +114,9 @@ class EVEstimateSettings:
     power_attribute: str | None = None
     target_soc: float = DEFAULT_EV_TARGET_SOC
     assumed_power_kw: float | None = None
+    departure_entity: str | None = None
+    departure_buffer_minutes: float = 0
+    departure_favourite_ids: tuple[str, ...] = ()
 
     @classmethod
     def from_config(cls, value: object | None) -> EVEstimateSettings:
@@ -131,7 +137,14 @@ class EVEstimateSettings:
             CONF_EV_TARGET_SOC,
             CONF_EV_ASSUMED_POWER_KW,
         }
-        if set(data) != expected_keys:
+        departure_keys = {
+            CONF_EV_DEPARTURE_ENTITY,
+            CONF_EV_DEPARTURE_BUFFER,
+            CONF_EV_DEPARTURE_FAVOURITES,
+        }
+        if not expected_keys <= data.keys() or data.keys() - (
+            expected_keys | departure_keys
+        ):
             raise ValueError("EV estimate settings have invalid fields")
 
         def sensor_entity(field: str) -> str | None:
@@ -203,6 +216,41 @@ class EVEstimateSettings:
         if power_entity is not None and assumed_power_kw is not None:
             raise ValueError("Choose a power sensor or assumed power, not both")
 
+        departure_entity = data.get(CONF_EV_DEPARTURE_ENTITY)
+        if departure_entity is not None:
+            if not isinstance(departure_entity, str):
+                raise ValueError("Departure must be a timestamp or date/time entity")
+            try:
+                departure_entity = cv.entity_id(departure_entity)
+            except Invalid as err:
+                raise ValueError("Invalid departure entity ID") from err
+            if departure_entity.split(".")[0] not in (
+                "input_datetime",
+                "datetime",
+                "sensor",
+            ):
+                raise ValueError("Unsupported departure entity")
+        buffer = data.get(CONF_EV_DEPARTURE_BUFFER, 0)
+        if isinstance(buffer, bool) or not isinstance(buffer, (float, int)):
+            raise ValueError("Departure buffer must be finite and non-negative")
+        try:
+            buffer_minutes = float(buffer)
+        except OverflowError as err:
+            raise ValueError(
+                "Departure buffer must be finite and non-negative"
+            ) from err
+        if not math.isfinite(buffer_minutes) or buffer_minutes < 0:
+            raise ValueError("Departure buffer must be finite and non-negative")
+        favourite_ids = data.get(CONF_EV_DEPARTURE_FAVOURITES, [])
+        if not isinstance(favourite_ids, list) or any(
+            not isinstance(item, str) or not item.strip() for item in favourite_ids
+        ):
+            raise ValueError("Departure favorites must be station IDs")
+        if len(set(favourite_ids)) != len(favourite_ids):
+            raise ValueError("Departure favorites must be unique")
+        if departure_entity is not None and not favourite_ids:
+            raise ValueError("Departure goals require at least one opted-in favorite")
+
         return cls(
             soc_entity=soc_entity,
             soc_attribute=soc_attribute,
@@ -212,6 +260,9 @@ class EVEstimateSettings:
             power_attribute=power_attribute,
             target_soc=float(target_soc),
             assumed_power_kw=assumed_power_kw,
+            departure_entity=departure_entity,
+            departure_buffer_minutes=buffer_minutes,
+            departure_favourite_ids=tuple(favourite_ids),
         )
 
     def as_config(self) -> dict[str, object]:
@@ -225,6 +276,9 @@ class EVEstimateSettings:
             CONF_EV_POWER_ATTRIBUTE: self.power_attribute,
             CONF_EV_TARGET_SOC: self.target_soc,
             CONF_EV_ASSUMED_POWER_KW: self.assumed_power_kw,
+            CONF_EV_DEPARTURE_ENTITY: self.departure_entity,
+            CONF_EV_DEPARTURE_BUFFER: self.departure_buffer_minutes,
+            CONF_EV_DEPARTURE_FAVOURITES: list(self.departure_favourite_ids),
         }
 
 

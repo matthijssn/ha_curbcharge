@@ -256,7 +256,10 @@
           "power_entity": "Ajoneuvon lataustehon anturi (valinnainen)",
           "power_attribute": "Lataustehon attribuutti (valinnainen)",
           "target_soc": "Tavoitevaraustaso (%)",
-          "assumed_power_kw": "Oletettu ajoneuvon latausteho (kW)"
+          "assumed_power_kw": "Oletettu ajoneuvon latausteho (kW)",
+          "departure_entity": "Lähtöajan entiteetti (valinnainen)",
+          "departure_buffer_minutes": "Matka- ja kävelyvara (minuuttia)",
+          "departure_favourite_ids": "Lähtötavoitteen suosikit"
         },
         "data_description": {
           "soc_entity": "Vaaditaan yhdessä akkukapasiteetin kanssa. Anturin tilan yksikön on oltava %; valittu attribuutti tulkitaan prosentiksi.",
@@ -266,7 +269,10 @@
           "power_entity": "Valinnainen, käytetään vain keston laskentaan. Anturin tilan yksikön on oltava kW; valittu attribuutti tulkitaan kW-arvoksi. Virheellinen tai puuttuva arvo ei käytä varaarvoa.",
           "power_attribute": "Lue numeerinen attribuutti anturin tilan sijasta; arvo tulkitaan kW-arvoksi ilman muunnosta.",
           "target_soc": "Valitse tavoite väliltä 0–100 %. Oletus on 100 %. Nykyistä varaustasoa pienempi tavoite tarkoittaa, ettei energiaa tarvita.",
-          "assumed_power_kw": "Valinnainen vaihtoehto tehoanturille kestoa varten. Anna äärellinen positiivinen kW-arvo; älä määritä molempia teholähteitä."
+          "assumed_power_kw": "Valinnainen vaihtoehto tehoanturille kestoa varten. Anna äärellinen positiivinen kW-arvo; älä määritä molempia teholähteitä.",
+          "departure_entity": "Valinnainen aikaleima-anturi, datetime-entiteetti tai kellonajan sisältävä input_datetime. Pelkkä kellonaika tarkoittaa seuraavaa paikallista esiintymää. Tyhjennä poistaaksesi käytöstä.",
+          "departure_buffer_minutes": "Matkaan ja kävelyyn varattu aika vähennetään viimeisestä latauksen aloitusajasta. Arvo ei saa olla negatiivinen; latausaika perustuu vain auton lataustehoon.",
+          "departure_favourite_ids": "Valitse tallennettuja suosikkeja. Tavoite käyttää asetettua varaustavoitetta eikä korvaa suosikkia toisella latauspisteellä. Tallenna suosikit ensin yleisissä asetuksissa."
         }
       },
       "personalization": {
@@ -302,8 +308,8 @@
       }
     },
     "error": {
-      "invalid_ev_estimate_settings": "Määritä varaustaso- ja kapasiteettianturit yhdessä, valitse tehoanturi tai positiivinen oletusteho (ei molempia) ja aseta tavoite välille 0–100 %.",
-      "invalid_saved_ev_estimate_settings": "Tallennetut EV-arvioasetukset ovat virheelliset. Tarkista anturit, attribuutit ja tavoite ja tallenna asetukset uudelleen.",
+      "invalid_ev_estimate_settings": "Määritä varaustaso- ja kapasiteettianturit yhdessä, valitse tehoanturi tai positiivinen oletusteho (ei molempia) ja aseta tavoite välille 0–100 %. Lähtötavoite edellyttää myös aikaentiteettiä, tallennettuja suosikkeja ja matka-aikavaraa, joka ei ole negatiivinen.",
+      "invalid_saved_ev_estimate_settings": "Tallennetut EV-arvioasetukset ovat virheelliset. Tarkista anturit, attribuutit ja tavoite ja tallenna asetukset uudelleen. Lähtötavoite edellyttää myös aikaentiteettiä, tallennettuja suosikkeja ja matka-aikavaraa, joka ei ole negatiivinen.",
       "invalid_discovery_filters": "Anna kelvolliset hakusuodattimet. Vähimmäistehon on oltava äärellinen positiivinen luku.",
       "invalid_favourites": "Yksi tai useampi valittu suosikki ei ole enää käytettävissä. Päivitä asetukset ja yritä uudelleen.",
       "invalid_personalization_profile": "Anna kelvollinen profiili. Tehon ja hinnan on oltava äärellisiä ja ei-negatiivisia, enimmäishinta vaatii kolmikirjaimisen valuutan, operaattoriviitteet vaativat tuetun palveluntarjoajan etuliitteen, eikä operaattori voi olla sekä suositeltu että poissuljettu.",
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Lähellä olevat latausasemat, joiden hinnat ovat vertailukelpoisia"
+      },
+      "departure_goal": {
+        "name": "Lähtötavoite",
+        "state": {
+          "target_met": "Tavoite saavutettu",
+          "on_track": "Aikataulussa",
+          "urgent": "Lähde pian",
+          "not_achievable": "Ei saavutettavissa nykyisten tietojen perusteella"
+        }
       }
     }
   }

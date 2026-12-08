@@ -256,7 +256,10 @@
           "power_entity": "Sensor für Fahrzeug-Ladeleistung (optional)",
           "power_attribute": "Ladeleistungsattribut (optional)",
           "target_soc": "Zielladestand (%)",
-          "assumed_power_kw": "Angenommene Fahrzeug-Ladeleistung (kW)"
+          "assumed_power_kw": "Angenommene Fahrzeug-Ladeleistung (kW)",
+          "departure_entity": "Entität für die Abfahrtszeit (optional)",
+          "departure_buffer_minutes": "Fahr- und Fußwegpuffer (Minuten)",
+          "departure_favourite_ids": "Favoriten für das Abfahrtsziel"
         },
         "data_description": {
           "soc_entity": "Zusammen mit der nutzbaren Batteriekapazität erforderlich. Der Sensorzustand muss % liefern; ein ausgewähltes Attribut wird als Prozentwert interpretiert.",
@@ -266,7 +269,10 @@
           "power_entity": "Optional und nur für die Dauer verwendet. Der Sensorzustand muss kW liefern; ein ausgewähltes Attribut wird als kW interpretiert. Ungültige oder nicht verfügbare Werte führen zu keinem Ersatzwert.",
           "power_attribute": "Liest statt des Sensorzustands ein numerisches Attribut; der Wert wird ohne Umrechnung als kW interpretiert.",
           "target_soc": "Wählen Sie ein Ziel zwischen 0 und 100 %. Standard: 100 %. Liegt das Ziel unter dem aktuellen Ladestand, wird kein Energiebedarf angenommen.",
-          "assumed_power_kw": "Optionale Alternative zum Leistungssensor für die Dauer. Geben Sie einen endlichen positiven Wert in kW ein; konfigurieren Sie nicht beide Quellen."
+          "assumed_power_kw": "Optionale Alternative zum Leistungssensor für die Dauer. Geben Sie einen endlichen positiven Wert in kW ein; konfigurieren Sie nicht beide Quellen.",
+          "departure_entity": "Optionaler Zeitstempelsensor, datetime-Entität oder input_datetime mit Uhrzeit. Reine Uhrzeiten verwenden das nächste lokale Vorkommen. Zum Deaktivieren leeren.",
+          "departure_buffer_minutes": "Zeit für Fahrt und Fußweg, die vom spätesten Ladebeginn abgezogen wird. Darf nicht negativ sein; die Ladedauer nutzt nur die Fahrzeugleistung.",
+          "departure_favourite_ids": "Nur gespeicherte Favoriten auswählen. Das Ziel nutzt den eingestellten Zielladestand und ersetzt keinen Favoriten durch andere Ladepunkte. Favoriten zuerst in den allgemeinen Einstellungen speichern."
         }
       },
       "personalization": {
@@ -302,8 +308,8 @@
       }
     },
     "error": {
-      "invalid_ev_estimate_settings": "Legen Sie Ladestands- und Kapazitätssensor gemeinsam fest, wählen Sie einen Leistungssensor oder eine positive angenommene Leistung (nicht beides) und ein Ziel von 0 bis 100 %.",
-      "invalid_saved_ev_estimate_settings": "Die gespeicherten EV-Schätzeinstellungen sind ungültig. Prüfen Sie Sensoren, Attribute und Ziel und speichern Sie erneut.",
+      "invalid_ev_estimate_settings": "Legen Sie Ladestands- und Kapazitätssensor gemeinsam fest, wählen Sie einen Leistungssensor oder eine positive angenommene Leistung (nicht beides) und ein Ziel von 0 bis 100 %. Abfahrtsziele benötigen außerdem eine Zeitentität, gespeicherte Favoriten und einen nicht negativen Wegpuffer.",
+      "invalid_saved_ev_estimate_settings": "Die gespeicherten EV-Schätzeinstellungen sind ungültig. Prüfen Sie Sensoren, Attribute und Ziel und speichern Sie erneut. Abfahrtsziele benötigen außerdem eine Zeitentität, gespeicherte Favoriten und einen nicht negativen Wegpuffer.",
       "invalid_discovery_filters": "Geben Sie gültige Filter ein. Die Mindestleistung muss eine endliche positive Zahl sein.",
       "invalid_favourites": "Eine oder mehrere ausgewählte bevorzugte Ladestationen sind nicht mehr verfügbar. Aktualisieren Sie die Optionen und versuchen Sie es erneut.",
       "invalid_personalization_profile": "Geben Sie ein gültiges Profil ein. Leistung und Preis müssen endlich und nicht negativ sein, ein Höchstpreis benötigt einen dreistelligen Währungscode, Betreiberreferenzen benötigen ein unterstütztes Anbieterpräfix und ein Betreiber darf nicht gleichzeitig bevorzugt und ausgeschlossen sein.",
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Ladestationen mit vergleichbaren Preisen in der Nähe"
+      },
+      "departure_goal": {
+        "name": "Abfahrtsziel",
+        "state": {
+          "target_met": "Ziel erreicht",
+          "on_track": "Im Zeitplan",
+          "urgent": "Bald losfahren",
+          "not_achievable": "Laut aktuellen Daten nicht erreichbar"
+        }
       }
     }
   }
