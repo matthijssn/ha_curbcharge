@@ -140,7 +140,7 @@ action:
           notification_id: "{{ active_entity }}_move_car_setup"
           title: CurbCharge move-car reminder needs attention
           message: "{{ input_error }}"
-      - stop: "{{ input_error }}"
+      - stop: Invalid move-car reminder inputs; see the setup notification
         error: true
   - action: persistent_notification.dismiss
     data:
