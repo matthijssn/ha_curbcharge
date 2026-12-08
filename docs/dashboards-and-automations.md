@@ -460,7 +460,11 @@ Import the [departure reminder Blueprint](https://my.home-assistant.io/redirect/
 As with other Blueprints, import is separate from installing through HACS.
 Create a dedicated **Text** helper with maximum length **255**, leave its
 initial value unset so Home Assistant restores it, and select it as reminder
-history. Use a separate helper for each automation. The sensor and notification
+history. Clear the helper's current value once after creation (for example,
+call `input_text.set_value` with `value: ""`); a never-initialized helper is
+`unknown` and deliberately blocks reminders. Do not configure an `initial`
+value, which would reset history on every restart.
+Use a separate helper for each automation. The sensor and notification
 action belong to your chosen entry; CurbCharge does not send mobile messages
 itself.
 
@@ -503,9 +507,10 @@ and repeated conditions after recovery or restart. A new departure starts a
 new reminder record. It records an **attempt before** calling the action to
 prevent duplicate delivery; if your action fails, Home Assistant exposes the
 automation error, but that attempt is not retried automatically. Clear the
-helper to allow another attempt. An unavailable or malformed history helper
-blocks reminders; restore it or clear its value. No reminder starts or controls
-a charging session.
+helper to allow another attempt. An unknown or unavailable helper blocks
+reminders. Malformed JSON produces a visible template error in the automation
+trace and blocks delivery; restore the helper or clear its value. No reminder
+starts or controls a charging session.
 
 ### Personalization templates and triggers
 

@@ -6,8 +6,9 @@ blueprint:
     availability. Reports are not predictions or reservations. No reminder is
     sent when the target charge is already met or inputs are unknown.
     Create a dedicated Text helper with a maximum length of 255 and no initial
-    value; it remembers attempted reminders across restarts. Use one helper per
-    automation and do not edit it except to clear the reminder history.
+    value; clear its current value once after creation. It remembers attempted
+    reminders across restarts. Use one helper per automation and do not edit it
+    except to clear the reminder history.
   domain: automation
   source_url: https://github.com/matthijssn/ha_curbcharge/blob/main/blueprints/automation/curbcharge/notify_when_departure_goal_needs_attention.yaml
   input:
@@ -21,7 +22,9 @@ blueprint:
               domain: sensor
     reminder_memory:
       name: Reminder history helper
-      description: Dedicated Text helper (maximum length 255, no initial value).
+      description: >
+        Dedicated Text helper (maximum length 255, no initial value).
+        Clear its current value once after creating it.
       selector:
         entity:
           domain: input_text
@@ -49,12 +52,14 @@ condition:
     value_template: >-
       {% set goal = trigger.to_state %}
       {% set memory = states(reminder_memory) %}
-      {% set record = memory | from_json(default=none) if memory else {} %}
+      {% set record = memory | from_json
+         if memory not in ['', 'unknown', 'unavailable'] else {} %}
       {{ goal is not none
          and goal.state in ['urgent', 'not_achievable']
          and goal.attributes.get('departure') is not none
          and goal.attributes.get('reason') in
              ['leave_soon', 'insufficient_time', 'no_suitable_available_favorite']
+         and memory not in ['unknown', 'unavailable']
          and record is mapping
          and (record.get('departure') != goal.attributes.departure
               or goal.attributes.reason not in record.get('reasons', [])) }}
@@ -72,7 +77,8 @@ action:
       entity_id: !input reminder_memory
     data:
       value: >-
-        {% set record = states(reminder_memory) | from_json(default={}) %}
+        {% set memory = states(reminder_memory) %}
+        {% set record = memory | from_json if memory else {} %}
         {% set reasons = record.get('reasons', [])
            if record.get('departure') == departure else [] %}
         {{ dict(departure=departure, reasons=reasons + [reason]) | to_json }}

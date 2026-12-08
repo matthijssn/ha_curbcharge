@@ -10,6 +10,7 @@ from homeassistant.components.automation.config import (
     PLATFORM_SCHEMA,
 )
 from homeassistant.components.blueprint import Blueprint, BlueprintInputs
+from homeassistant.exceptions import TemplateError
 from homeassistant.helpers.script import Script
 from homeassistant.helpers.template import Template
 from homeassistant.setup import async_setup_component
@@ -94,6 +95,12 @@ async def test_departure_blueprint_remembers_each_condition_per_departure(hass):
     assert await async_setup_component(
         hass, "input_text", {"input_text": {"departure_history": {"max": 255}}}
     )
+    await hass.services.async_call(
+        "input_text",
+        "set_value",
+        {"entity_id": "input_text.departure_history", "value": ""},
+        blocking=True,
+    )
     notifications = []
 
     async def notify(call):
@@ -165,9 +172,16 @@ async def test_departure_blueprint_remembers_each_condition_per_departure(hass):
         automation,
         variables("urgent", "leave_soon", "2026-12-02T13:00:00+00:00"),
     )
-    for invalid_memory in ["unavailable", "not-json"]:
+    for invalid_memory in ["unknown", "unavailable"]:
         hass.states.async_set("input_text.departure_history", invalid_memory)
         assert not _render_condition(
+            hass,
+            automation,
+            variables("urgent", "leave_soon", "2026-12-02T13:00:00+00:00"),
+        )
+    hass.states.async_set("input_text.departure_history", "not-json")
+    with pytest.raises(TemplateError):
+        _render_condition(
             hass,
             automation,
             variables("urgent", "leave_soon", "2026-12-02T13:00:00+00:00"),
