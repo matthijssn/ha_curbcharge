@@ -529,6 +529,66 @@ changes and regular CurbCharge refreshes; missing or invalid inputs and no
 current recommendation produce unknown values, while a failed provider refresh
 makes the entities unavailable.
 
+### Departure charging goals
+
+For public-charging trips, **Options → EV estimates** also offers an optional
+departure deadline, a travel/walking buffer in minutes, and a selection of saved
+favorites. Save favorites under **General settings** first. Choose a timestamp
+sensor, a `datetime` entity, or an `input_datetime` helper with a time; a date-only
+helper is not sufficient. Clear the departure entity to disable the goal.
+Existing entries remain unconfigured and need no migration.
+
+The entry-level **Departure goal** sensor reuses the same target SOC, battery
+capacity, and vehicle charging power as the charge estimates. It does not
+require a Best nearby recommendation. Its `latest_leave` attribute is the
+departure deadline minus estimated charging duration minus the travel/walking
+buffer: the latest time to leave **for charging**, not the trip's departure time.
+The buffer must cover travel/walking and any extra margin you need. Charging
+losses, changing charge curves, queues, and charger maximum power are not
+modelled.
+
+Only opted-in favorites that remain saved, are fresh, are not reported closed,
+and report an available connector are considered, even outside the search
+radius. Enabled personalization uses the existing compatibility, price,
+operator, and fallback rules on that selected set. Unknown availability is
+never available. There is no substitution with an unselected nearby charger.
+
+Status precedence and boundaries:
+
+| State | Meaning / stable `reason` |
+| --- | --- |
+| `unknown` | Disabled (`disabled`) or SOC is missing, invalid, unavailable, restored, or marked stale (`invalid_soc`). |
+| `target_met` | Valid SOC already meets the target (`target_met`); no charging trip or reminder is needed, even if other inputs are missing. |
+| `unknown` | Unresolvable/stale deadline (`invalid_departure`), past absolute deadline (`departure_passed`), invalid capacity/power (`invalid_capacity` / `invalid_power`), unrepresentable duration (`invalid_duration`), or failed provider refresh (`provider_unavailable`). |
+| `not_achievable` | Latest leave time has been reached or passed (`insufficient_time`); otherwise no suitable selected favorite currently reports availability (`no_suitable_available_favorite`). |
+| `urgent` | A suitable selected favorite is available and latest leave time is more than zero but at most 30 minutes away (`leave_soon`). |
+| `on_track` | A suitable selected favorite is available and latest leave time is more than 30 minutes away (`time_available`). |
+
+Unknown inputs have no invented estimates. Valid partial calculations can
+remain visible in attributes, but are not an achievable-goal claim. Staleness
+honors the inputs' `is_stale`, `restored`, and unavailable indicators; there is
+no arbitrary age limit on unchanged battery readings. `available_favorites`
+lists station IDs/names; other attributes expose the UTC `departure`,
+`latest_leave`, target, required kWh, duration hours, buffer, and urgency window.
+
+Time-only helpers resolve to their next strictly future local occurrence in
+Home Assistant's time zone. A nonexistent spring-forward clock time is skipped
+until the next day; the next occurrence during the repeated autumn hour may
+be its second occurrence. Absolute `input_datetime` values use local time
+(the first occurrence of an ambiguous autumn time); nonexistent local times
+are unknown. Timestamp sensors and `datetime` entities must supply an offset.
+
+Vehicle inputs, deadlines, favorites, provider updates, and exact urgency/
+latest-leave/departure boundaries update the goal without additional provider
+requests. A later deadline or recovered availability can restore `on_track`.
+Goal settings are redacted from diagnostics.
+
+Use the [departure reminder Blueprint](dashboards-and-automations.md#departure-goal-reminders)
+for user-owned notifications with duplicate suppression. Availability is only
+the latest report: **no charger is reserved, and availability can change before
+arrival**. `not_achievable` describes current reports and assumptions, not a
+prediction of future availability.
+
 See the
 [Belgium preview setup](#belgium-preview-setup) steps before choosing that
 provider.

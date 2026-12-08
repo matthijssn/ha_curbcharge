@@ -256,7 +256,10 @@
           "power_entity": "Sensor for kjøretøyets ladeeffekt (valgfritt)",
           "power_attribute": "Attributt for ladeeffekt (valgfritt)",
           "target_soc": "Ønsket ladenivå (%)",
-          "assumed_power_kw": "Antatt ladeeffekt for kjøretøyet (kW)"
+          "assumed_power_kw": "Antatt ladeeffekt for kjøretøyet (kW)",
+          "departure_entity": "Entitet for avreisetid (valgfritt)",
+          "departure_buffer_minutes": "Reise- og gangbuffer (minutter)",
+          "departure_favourite_ids": "Favoritter for avreisemålet"
         },
         "data_description": {
           "soc_entity": "Påkrevd sammen med brukbar batterikapasitet. Sensorverdien må være i %; et valgt attributt tolkes som prosent.",
@@ -266,7 +269,10 @@
           "power_entity": "Valgfritt og bare brukt for varighet. Sensorverdien må være i kW; et valgt attributt tolkes som kW. Ugyldige eller utilgjengelige verdier gir ikke reserveverdi.",
           "power_attribute": "Les et numerisk attributt i stedet for sensorverdien; verdien tolkes i kW uten konvertering.",
           "target_soc": "Velg et mål fra 0 til 100 %. Standard er 100 %. Et mål under gjeldende ladenivå betyr at ingen energi trengs.",
-          "assumed_power_kw": "Valgfritt alternativ til effektsensor for varighet. Oppgi en endelig, positiv verdi i kW; ikke angi begge effektkildene."
+          "assumed_power_kw": "Valgfritt alternativ til effektsensor for varighet. Oppgi en endelig, positiv verdi i kW; ikke angi begge effektkildene.",
+          "departure_entity": "Valgfri tidsstempelsensor, datetime-entitet eller input_datetime med klokkeslett. Et rent klokkeslett bruker neste lokale forekomst. Tøm for å deaktivere.",
+          "departure_buffer_minutes": "Tid til reise og gange, trukket fra seneste ladestart. Må være ikke-negativ; ladetiden bruker bare bilens ladeeffekt.",
+          "departure_favourite_ids": "Velg lagrede favoritter. Målet gjenbruker ønsket ladenivå og erstatter aldri en favoritt med en annen lader. Lagre favoritter under generelle innstillinger først."
         }
       },
       "personalization": {
@@ -302,8 +308,8 @@
       }
     },
     "error": {
-      "invalid_ev_estimate_settings": "Angi ladenivå- og kapasitetsensor sammen, velg en effektsensor eller positiv antatt effekt (ikke begge), og sett et mål fra 0 til 100 %.",
-      "invalid_saved_ev_estimate_settings": "De lagrede EV-estimatinnstillingene er ugyldige. Kontroller sensorer, attributter og mål, og lagre på nytt.",
+      "invalid_ev_estimate_settings": "Angi ladenivå- og kapasitetsensor sammen, velg en effektsensor eller positiv antatt effekt (ikke begge), og sett et mål fra 0 til 100 %. Avreisemål krever også en tidsentitet, lagrede favoritter og en ikke-negativ reisebuffer.",
+      "invalid_saved_ev_estimate_settings": "De lagrede EV-estimatinnstillingene er ugyldige. Kontroller sensorer, attributter og mål, og lagre på nytt. Avreisemål krever også en tidsentitet, lagrede favoritter og en ikke-negativ reisebuffer.",
       "invalid_discovery_filters": "Skriv inn gyldige filtre. Minste effekt må være et endelig, positivt tall.",
       "invalid_favourites": "Én eller flere valgte favoritter er ikke lenger tilgjengelige. Oppdater innstillingene og prøv igjen.",
       "invalid_personalization_profile": "Skriv inn en gyldig profil. Effekt og pris må være endelige og ikke-negative. En høyeste pris krever en valutakode med tre bokstaver, operatørreferanser krever et støttet leverandørprefiks, og en operatør kan ikke være både foretrukket og utelukket.",
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Ladestasjoner med sammenlignbare priser i nærheten"
+      },
+      "departure_goal": {
+        "name": "Avreisemål",
+        "state": {
+          "target_met": "Målet er nådd",
+          "on_track": "I rute",
+          "urgent": "Dra snart",
+          "not_achievable": "Ikke mulig ifølge gjeldende data"
+        }
       }
     }
   }

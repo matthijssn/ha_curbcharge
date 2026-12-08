@@ -447,6 +447,71 @@ action:
 mode: single
 ```
 
+### Departure-goal reminders
+
+Configure [a departure charging goal](usage.md#departure-charging-goals) under
+**Options → EV estimates**, including its saved favorites. The **Departure
+goal** sensor reports whether the target is already met, on track, urgent, or
+not achievable from current reports. `latest_leave` is a UTC timestamp
+attribute; urgency starts 30 minutes before that time. Invalid inputs produce
+`unknown` with a reason instead of a reassuring status.
+
+Import the [departure reminder Blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/matthijssn/ha_curbcharge/blob/main/blueprints/automation/curbcharge/notify_when_departure_goal_needs_attention.yaml).
+As with other Blueprints, import is separate from installing through HACS.
+Create a dedicated **Text** helper with maximum length **255**, leave its
+initial value unset so Home Assistant restores it, and select it as reminder
+history. Clear the helper's current value once after creation (for example,
+call `input_text.set_value` with `value: ""`); a never-initialized helper is
+`unknown` and deliberately blocks reminders. Do not configure an `initial`
+value, which would reset history on every restart.
+Use a separate helper for each automation. The sensor and notification
+action belong to your chosen entry; CurbCharge does not send mobile messages
+itself.
+
+Example helper and automation (replace the example entity IDs):
+
+```yaml
+input_text:
+  charging_departure_reminders:
+    name: Charging departure reminder history
+    max: 255
+
+automation:
+  - alias: Remind me to charge before departure
+    use_blueprint:
+      path: curbcharge/notify_when_departure_goal_needs_attention.yaml
+      input:
+        departure_goal_entity: sensor.your_departure_goal
+        reminder_memory: input_text.charging_departure_reminders
+        notification_action:
+          - action: notify.notify
+            data:
+              title: Charging before departure
+              message: >-
+                {% if reason == 'no_suitable_available_favorite' %}
+                  No selected favorite currently reports suitable availability.
+                {% elif reason == 'insufficient_time' %}
+                  There is not enough time under the current charging assumptions.
+                {% else %}
+                  Leave for charging soon; latest leave time: {{ latest_leave }}.
+                {% endif %}
+                Currently reported options:
+                {{ available_favorites | map(attribute='station_name') | join(', ') }}.
+                Availability may change before arrival. No charger is reserved.
+```
+
+The Blueprint runs the selected action at most once per departure and reason:
+`leave_soon`, `no_suitable_available_favorite`, and `insufficient_time`.
+It suppresses target-met/unknown/on-track states, repeated provider updates,
+and repeated conditions after recovery or restart. A new departure starts a
+new reminder record. It records an **attempt before** calling the action to
+prevent duplicate delivery; if your action fails, Home Assistant exposes the
+automation error, but that attempt is not retried automatically. Clear the
+helper to allow another attempt. An unknown or unavailable helper blocks
+reminders. Malformed JSON produces a visible template error in the automation
+trace and blocks delivery; restore the helper or clear its value. No reminder
+starts or controls a charging session.
+
 ### Personalization templates and triggers
 
 The following templates use the existing `personalization` attributes. Replace

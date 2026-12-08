@@ -256,7 +256,10 @@
           "power_entity": "Transportlīdzekļa uzlādes jaudas sensors (neobligāts)",
           "power_attribute": "Uzlādes jaudas atribūts (neobligāts)",
           "target_soc": "Mērķa uzlādes līmenis (%)",
-          "assumed_power_kw": "Pieņemtā transportlīdzekļa uzlādes jauda (kW)"
+          "assumed_power_kw": "Pieņemtā transportlīdzekļa uzlādes jauda (kW)",
+          "departure_entity": "Izbraukšanas laika entītija (neobligāta)",
+          "departure_buffer_minutes": "Ceļa un iešanas laika rezerve (minūtes)",
+          "departure_favourite_ids": "Izbraukšanas mērķa izlase"
         },
         "data_description": {
           "soc_entity": "Nepieciešams kopā ar izmantojamo akumulatora ietilpību. Sensora stāvokļa mērvienībai jābūt %; izvēlētais atribūts tiek interpretēts kā procentu vērtība.",
@@ -266,7 +269,10 @@
           "power_entity": "Neobligāts; tiek izmantots tikai ilguma aprēķinam. Sensora stāvokļa mērvienībai jābūt kW; izvēlētais atribūts tiek interpretēts kW. Nederīgām vai nepieejamām vērtībām netiek izmantota aizstājējvērtība.",
           "power_attribute": "Sensora stāvokļa vietā nolasa skaitlisku atribūtu; tā vērtība tiek interpretēta kW bez pārrēķina.",
           "target_soc": "Izvēlieties mērķi no 0 līdz 100 %. Pēc noklusējuma 100 %. Mērķis zem pašreizējā uzlādes līmeņa nozīmē, ka enerģija nav nepieciešama.",
-          "assumed_power_kw": "Neobligāta alternatīva jaudas sensoram ilguma aprēķinam. Ievadiet galīgu, pozitīvu kW vērtību; nekonfigurējiet abus jaudas avotus."
+          "assumed_power_kw": "Neobligāta alternatīva jaudas sensoram ilguma aprēķinam. Ievadiet galīgu, pozitīvu kW vērtību; nekonfigurējiet abus jaudas avotus.",
+          "departure_entity": "Neobligāts laikspiedola sensors, datetime entītija vai input_datetime ar laiku. Ja norādīts tikai laiks, izmanto nākamo vietējo gadījumu. Notīriet, lai atspējotu.",
+          "departure_buffer_minutes": "Ceļam un iešanai paredzētais laiks, ko atņem no vēlākā uzlādes sākuma laika. Nedrīkst būt negatīvs; uzlādes ilgums izmanto tikai automašīnas jaudu.",
+          "departure_favourite_ids": "Izvēlieties saglabātās izlases stacijas. Mērķis izmanto iestatīto uzlādes līmeni un neaizstāj izlases staciju ar citu. Vispirms saglabājiet izlasi vispārīgajos iestatījumos."
         }
       },
       "personalization": {
@@ -302,8 +308,8 @@
       }
     },
     "error": {
-      "invalid_ev_estimate_settings": "Norādiet uzlādes līmeņa un ietilpības sensorus kopā, izvēlieties jaudas sensoru vai pozitīvu pieņemto jaudu (ne abus) un iestatiet mērķi no 0 līdz 100 %.",
-      "invalid_saved_ev_estimate_settings": "Saglabātie EV aplēšu iestatījumi nav derīgi. Pārbaudiet sensorus, atribūtus un mērķi, pēc tam saglabājiet tos vēlreiz.",
+      "invalid_ev_estimate_settings": "Norādiet uzlādes līmeņa un ietilpības sensorus kopā, izvēlieties jaudas sensoru vai pozitīvu pieņemto jaudu (ne abus) un iestatiet mērķi no 0 līdz 100 %. Izbraukšanas mērķim vajadzīga arī laika entītija, saglabāta izlase un nenegatīva ceļa laika rezerve.",
+      "invalid_saved_ev_estimate_settings": "Saglabātie EV aplēšu iestatījumi nav derīgi. Pārbaudiet sensorus, atribūtus un mērķi, pēc tam saglabājiet tos vēlreiz. Izbraukšanas mērķim vajadzīga arī laika entītija, saglabāta izlase un nenegatīva ceļa laika rezerve.",
       "invalid_discovery_filters": "Ievadiet derīgus atrašanas filtrus. Minimālajai jaudai jābūt galīgam pozitīvam skaitlim.",
       "invalid_favourites": "Viena vai vairākas atlasītās izlases stacijas vairs nav pieejamas. Atsvaidziniet opcijas un mēģiniet vēlreiz.",
       "invalid_personalization_profile": "Ievadiet derīgu profilu. Jaudai un cenai jābūt galīgām un nenegatīvām, maksimālajai cenai vajadzīgs trīs burtu valūtas kods, operatora atsaucēm vajadzīgs atbalstīts pakalpojumu sniedzēja prefikss, un operators nedrīkst būt gan vēlamo, gan izslēgto sarakstā.",
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Tuvumā esošās uzlādes stacijas ar salīdzināmām cenām"
+      },
+      "departure_goal": {
+        "name": "Izbraukšanas mērķis",
+        "state": {
+          "target_met": "Mērķis sasniegts",
+          "on_track": "Pēc plāna",
+          "urgent": "Drīz jādodas ceļā",
+          "not_achievable": "Nav sasniedzams pēc pašreizējiem datiem"
+        }
       }
     }
   }

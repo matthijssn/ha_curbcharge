@@ -256,7 +256,10 @@
           "power_entity": "Capteur de puissance de recharge du véhicule (facultatif)",
           "power_attribute": "Attribut de puissance de recharge (facultatif)",
           "target_soc": "Niveau de charge cible (%)",
-          "assumed_power_kw": "Puissance de recharge supposée du véhicule (kW)"
+          "assumed_power_kw": "Puissance de recharge supposée du véhicule (kW)",
+          "departure_entity": "Entité de départ (facultatif)",
+          "departure_buffer_minutes": "Marge de trajet et de marche (minutes)",
+          "departure_favourite_ids": "Favoris pour l'objectif de départ"
         },
         "data_description": {
           "soc_entity": "À renseigner avec la capacité utile. L’état du capteur doit être en % ; un attribut sélectionné est interprété comme un pourcentage.",
@@ -266,7 +269,10 @@
           "power_entity": "Facultatif, utilisé uniquement pour la durée. L’état du capteur doit être en kW ; un attribut sélectionné est interprété en kW. Une valeur indisponible ou invalide n’entraîne aucun repli.",
           "power_attribute": "Lisez un attribut numérique au lieu de l’état du capteur ; sa valeur est interprétée en kW sans conversion.",
           "target_soc": "Choisissez une cible entre 0 et 100 %. La valeur par défaut est 100 %. Une cible inférieure au niveau actuel signifie qu’aucune énergie n’est nécessaire.",
-          "assumed_power_kw": "Alternative facultative au capteur de puissance pour la durée. Saisissez une valeur finie et positive en kW ; ne configurez pas les deux sources."
+          "assumed_power_kw": "Alternative facultative au capteur de puissance pour la durée. Saisissez une valeur finie et positive en kW ; ne configurez pas les deux sources.",
+          "departure_entity": "Capteur d'horodatage, entité datetime ou input_datetime avec une heure, facultatif. Une heure seule désigne sa prochaine occurrence locale. Effacez pour désactiver.",
+          "departure_buffer_minutes": "Temps de trajet et de marche soustrait de l'heure limite de début de charge. Valeur positive ou nulle ; la durée utilise uniquement la puissance du véhicule.",
+          "departure_favourite_ids": "Choisissez des favoris enregistrés. L'objectif réutilise la charge cible et ne remplace jamais un favori par une autre borne. Enregistrez les favoris dans les paramètres généraux."
         }
       },
       "personalization": {
@@ -302,8 +308,8 @@
       }
     },
     "error": {
-      "invalid_ev_estimate_settings": "Associez les capteurs de niveau de charge et de capacité, choisissez un capteur de puissance ou une puissance supposée positive (pas les deux), et définissez une cible de 0 à 100 %.",
-      "invalid_saved_ev_estimate_settings": "Les paramètres d’estimation EV enregistrés sont invalides. Vérifiez les capteurs, attributs et cible, puis enregistrez-les à nouveau.",
+      "invalid_ev_estimate_settings": "Associez les capteurs de niveau de charge et de capacité, choisissez un capteur de puissance ou une puissance supposée positive (pas les deux), et définissez une cible de 0 à 100 %. L'objectif de départ exige aussi une entité horaire, des favoris enregistrés et une marge de trajet positive ou nulle.",
+      "invalid_saved_ev_estimate_settings": "Les paramètres d’estimation EV enregistrés sont invalides. Vérifiez les capteurs, attributs et cible, puis enregistrez-les à nouveau. L'objectif de départ exige aussi une entité horaire, des favoris enregistrés et une marge de trajet positive ou nulle.",
       "invalid_discovery_filters": "Saisissez des filtres valides. La puissance minimale doit être un nombre fini positif.",
       "invalid_favourites": "Une ou plusieurs bornes favorites sélectionnées ne sont plus disponibles. Actualisez les options et réessayez.",
       "invalid_personalization_profile": "Saisissez un profil valide. La puissance et le prix doivent être finis et non négatifs, un prix maximum exige une devise de trois lettres, les références d'opérateur doivent utiliser un préfixe fournisseur pris en charge, et un opérateur ne peut pas être à la fois préféré et exclu.",
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Bornes avec des prix comparables à proximité"
+      },
+      "departure_goal": {
+        "name": "Objectif de départ",
+        "state": {
+          "target_met": "Objectif atteint",
+          "on_track": "Dans les temps",
+          "urgent": "Partir bientôt",
+          "not_achievable": "Non réalisable selon les données actuelles"
+        }
       }
     }
   }

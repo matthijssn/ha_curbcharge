@@ -33,6 +33,9 @@ from .const import (
     CONF_EV_ASSUMED_POWER_KW,
     CONF_EV_CAPACITY_ATTRIBUTE,
     CONF_EV_CAPACITY_ENTITY,
+    CONF_EV_DEPARTURE_BUFFER,
+    CONF_EV_DEPARTURE_ENTITY,
+    CONF_EV_DEPARTURE_FAVOURITES,
     CONF_EV_ESTIMATES,
     CONF_EV_POWER_ATTRIBUTE,
     CONF_EV_POWER_ENTITY,
@@ -563,7 +566,10 @@ def personalization_schema(profile: PersonalizationProfile) -> FlowSchema:
     )
 
 
-def ev_estimates_schema(settings: EVEstimateSettings) -> FlowSchema:
+def ev_estimates_schema(
+    settings: EVEstimateSettings,
+    favourite_options: list[selector.SelectOptionDict] | None = None,
+) -> FlowSchema:
     """Return the editable vehicle inputs for native charge estimates."""
     return vol.Schema(
         {
@@ -612,6 +618,37 @@ def ev_estimates_schema(settings: EVEstimateSettings) -> FlowSchema:
                     )
                 ),
             ),
+            vol.Optional(
+                CONF_EV_DEPARTURE_ENTITY, default=settings.departure_entity
+            ): vol.Any(
+                None,
+                selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        filter=[
+                            {"domain": "input_datetime"},
+                            {"domain": "datetime"},
+                            {"domain": "sensor", "device_class": "timestamp"},
+                        ]
+                    )
+                ),
+            ),
+            vol.Required(
+                CONF_EV_DEPARTURE_BUFFER, default=settings.departure_buffer_minutes
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, step="any", mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Optional(
+                CONF_EV_DEPARTURE_FAVOURITES,
+                default=list(settings.departure_favourite_ids),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=favourite_options or [],
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
         }
     )
 
@@ -632,6 +669,11 @@ def _ev_estimate_settings_from_input(
                 CONF_EV_TARGET_SOC, DEFAULT_EV_TARGET_SOC
             ),
             CONF_EV_ASSUMED_POWER_KW: user_input.get(CONF_EV_ASSUMED_POWER_KW),
+            CONF_EV_DEPARTURE_ENTITY: user_input.get(CONF_EV_DEPARTURE_ENTITY),
+            CONF_EV_DEPARTURE_BUFFER: user_input.get(CONF_EV_DEPARTURE_BUFFER, 0),
+            CONF_EV_DEPARTURE_FAVOURITES: user_input.get(
+                CONF_EV_DEPARTURE_FAVOURITES, []
+            ),
         }
     )
 
@@ -1681,14 +1723,43 @@ class CurbChargeOptionsFlow(config_entries.OptionsFlow):
             settings = EVEstimateSettings()
             saved_settings_invalid = True
 
+        defaults = {**self.config_entry.data, **self.config_entry.options}
+        favourites = parse_favourite_references(
+            defaults.get(CONF_FAVOURITES, []),
+            defaults.get(CONF_PROVIDER, PROVIDER_NDW_DOT_NL),
+        )
+        favourite_ids = {favourite.provider_id for favourite in favourites}
+        favourite_options, _references = _favourite_selector_options(
+            getattr(self.config_entry, "runtime_data", None), favourites
+        )
+        favourite_options = [
+            option for option in favourite_options if option["value"] in favourite_ids
+        ]
         if user_input is not None:
             try:
                 settings = _ev_estimate_settings_from_input(user_input)
+                if not set(settings.departure_favourite_ids) <= favourite_ids:
+                    raise ValueError("Departure goals may only use saved favorites")
+                if settings.departure_entity is not None:
+                    departure = self.hass.states.get(settings.departure_entity)
+                    domain = settings.departure_entity.split(".")[0]
+                    if (
+                        departure is None
+                        or (
+                            domain == "input_datetime"
+                            and departure.attributes.get("has_time") is not True
+                        )
+                        or (
+                            domain == "sensor"
+                            and departure.attributes.get("device_class") != "timestamp"
+                        )
+                    ):
+                        raise ValueError("Select a timestamp or a helper with a time")
             except ValueError:
                 return _show_form(
                     self,
                     step_id="ev_estimates",
-                    data_schema=ev_estimates_schema(settings),
+                    data_schema=ev_estimates_schema(settings, favourite_options),
                     errors={"base": "invalid_ev_estimate_settings"},
                 )
             options = dict(self.config_entry.options)
@@ -1698,7 +1769,7 @@ class CurbChargeOptionsFlow(config_entries.OptionsFlow):
         return _show_form(
             self,
             step_id="ev_estimates",
-            data_schema=ev_estimates_schema(settings),
+            data_schema=ev_estimates_schema(settings, favourite_options),
             errors=(
                 {"base": "invalid_saved_ev_estimate_settings"}
                 if saved_settings_invalid

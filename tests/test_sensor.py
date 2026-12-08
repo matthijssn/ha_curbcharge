@@ -3,10 +3,12 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.const import PERCENTAGE, EntityCategory
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.curbcharge.const import (
@@ -39,6 +41,7 @@ from custom_components.curbcharge.sensor import (
     CheapestAvailableChargerSensor,
     ConnectorAvailabilityPercentageSensor,
     ConnectorGroupSensor,
+    DepartureGoalSensor,
     DistanceSensor,
     EstimatedChargingCostSensor,
     EstimatedChargingDurationSensor,
@@ -63,6 +66,8 @@ from custom_components.curbcharge.sensor import (
     TopNearbyChargersSensor,
     TotalConnectorsSensor,
     UnavailableConnectorsSensor,
+    _departure_deadline,
+    _departure_goal,
     async_setup_dynamic_favorite_status_sensors,
     async_setup_dynamic_site_summary_sensors,
 )
@@ -482,6 +487,240 @@ def _belgian_evse(
         evse_status=EVSEStatus.AVAILABLE,
         availability_reported=True,
         connector_count_reported=count_reported,
+    )
+
+
+def _departure_coordinator(hass, sample_stations):
+    station = _selection_station(
+        sample_stations[0], distance=2000, power=300, price="0.35"
+    )
+    hass.states.async_set("sensor.ev_soc", "50", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.ev_capacity", "60", {"unit_of_measurement": "kWh"})
+    hass.states.async_set(
+        "sensor.departure", "2026-12-01T13:00:00+00:00", {"device_class": "timestamp"}
+    )
+    return _coordinator(
+        hass,
+        station,
+        favourites=(_favourite_reference(station),),
+        ev_estimate_settings=EVEstimateSettings(
+            soc_entity="sensor.ev_soc",
+            capacity_entity="sensor.ev_capacity",
+            target_soc=80,
+            assumed_power_kw=6,
+            departure_entity="sensor.departure",
+            departure_buffer_minutes=15,
+            departure_favourite_ids=(station.provider_id,),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("now", "expected", "reason", "next_update"),
+    [
+        ("08:00", "on_track", "time_available", "09:15"),
+        ("09:14", "on_track", "time_available", "09:15"),
+        ("09:15", "urgent", "leave_soon", "09:45"),
+        ("09:44", "urgent", "leave_soon", "09:45"),
+        ("09:45", "not_achievable", "insufficient_time", "13:00"),
+        ("12:00", "not_achievable", "insufficient_time", "13:00"),
+        ("13:00", None, "departure_passed", None),
+    ],
+)
+def test_departure_goal_boundaries(
+    hass, sample_stations, now, expected, reason, next_update
+):
+    coordinator = _departure_coordinator(hass, sample_stations)
+
+    def at(time):
+        return datetime.fromisoformat(f"2026-12-01T{time}:00+00:00")
+
+    state, attributes, scheduled = _departure_goal(coordinator, at(now))
+    assert (state, attributes["reason"]) == (expected, reason)
+    assert scheduled == (at(next_update) if next_update else None)
+    if next_update:
+        assert attributes["energy_needed_kwh"] == 18
+        assert attributes["duration_hours"] == 3
+        assert attributes["latest_leave"] == at("09:45").isoformat()
+        assert attributes["available_favorites"][0]["station_id"] == (
+            sample_stations[0].provider_id
+        )
+    assert coordinator.provider.station_calls == []
+
+
+@pytest.mark.parametrize(
+    ("entity", "value", "attributes", "expected_reason"),
+    [
+        ("sensor.ev_soc", "unknown", {}, "invalid_soc"),
+        (
+            "sensor.ev_soc",
+            "50",
+            {"unit_of_measurement": "%", "is_stale": True},
+            "invalid_soc",
+        ),
+        ("sensor.ev_soc", "101", {"unit_of_measurement": "%"}, "invalid_soc"),
+        ("sensor.ev_capacity", "0", {"unit_of_measurement": "kWh"}, "invalid_capacity"),
+        ("sensor.departure", "bad", {"device_class": "timestamp"}, "invalid_departure"),
+        (
+            "sensor.departure",
+            "2026-12-01T13:00:00Z",
+            {"device_class": "timestamp", "is_stale": True},
+            "invalid_departure",
+        ),
+    ],
+)
+def test_departure_goal_invalid_inputs_are_explicit(
+    hass, sample_stations, entity, value, attributes, expected_reason
+):
+    coordinator = _departure_coordinator(hass, sample_stations)
+    hass.states.async_set(entity, value, attributes)
+    state, attributes, _next = _departure_goal(
+        coordinator, datetime(2026, 12, 1, 8, tzinfo=UTC)
+    )
+    assert state is None
+    assert attributes["reason"] == expected_reason
+
+
+def test_departure_goal_disabled_target_met_and_invalid_power(hass, sample_stations):
+    coordinator = _departure_coordinator(hass, sample_stations)
+    now = datetime(2026, 12, 1, 8, tzinfo=UTC)
+    settings = coordinator.ev_estimate_settings
+    coordinator.ev_estimate_settings = EVEstimateSettings()
+    assert _departure_goal(coordinator, now)[1]["reason"] == "disabled"
+    coordinator.ev_estimate_settings = replace(settings, soc_entity=None)
+    assert _departure_goal(coordinator, now)[1]["reason"] == "invalid_soc"
+    coordinator.ev_estimate_settings = replace(settings, assumed_power_kw=None)
+    assert _departure_goal(coordinator, now)[1]["reason"] == "invalid_power"
+    coordinator.ev_estimate_settings = replace(settings, assumed_power_kw=1e-300)
+    assert _departure_goal(coordinator, now)[1]["reason"] == "invalid_duration"
+    hass.states.async_set("sensor.ev_soc", "80", {"unit_of_measurement": "%"})
+    coordinator.last_update_success = False
+    goal = _departure_goal(coordinator, now)
+    assert goal[0] == "target_met"
+    assert goal[1]["latest_leave"] is None
+    assert goal[1]["available_favorites"] == []
+    sensor = DepartureGoalSensor(coordinator, MockConfigEntry(domain=DOMAIN))
+    assert sensor.available
+    assert sensor.native_value == "target_met"
+    assert sensor.extra_state_attributes["reason"] == "target_met"
+
+
+@pytest.mark.parametrize(
+    "problem",
+    ["stale", "closed", "unknown", "removed", "missing", "incompatible", "provider"],
+)
+def test_departure_goal_never_substitutes_an_unselected_station(
+    hass, sample_stations, problem
+):
+    coordinator = _departure_coordinator(hass, sample_stations)
+    selected = coordinator.data[sample_stations[0].provider_id]
+    other = replace(selected, provider_id="unselected", distance_m=10)
+    if problem == "stale":
+        selected = replace(selected, is_stale=True)
+    elif problem == "closed":
+        selected = replace(selected, is_open=False)
+    elif problem == "unknown":
+        selected = replace(selected, availability_reported=False)
+    elif problem == "removed":
+        coordinator.favourite_ids = set()
+    elif problem == "incompatible":
+        coordinator.personalization_profile = PersonalizationProfile(
+            enabled=True,
+            minimum_power_kw=350,
+        )
+    data = {selected.provider_id: selected, other.provider_id: other}
+    if problem == "missing":
+        del data[selected.provider_id]
+    coordinator.async_set_updated_data(data)
+    if problem == "provider":
+        coordinator.last_update_success = False
+    state, attributes, _next = _departure_goal(
+        coordinator, datetime(2026, 12, 1, 8, tzinfo=UTC)
+    )
+    assert attributes["available_favorites"] == []
+    assert state == (None if problem == "provider" else "not_achievable")
+    assert attributes["reason"] == (
+        "provider_unavailable"
+        if problem == "provider"
+        else "no_suitable_available_favorite"
+    )
+
+
+@pytest.mark.parametrize(
+    ("now", "time", "expected"),
+    [
+        ("2026-12-01T08:00:00Z", "10:30:00", "2026-12-01T09:30:00Z"),
+        ("2026-12-01T11:00:00Z", "10:30:00", "2026-12-02T09:30:00Z"),
+        ("2026-03-29T00:00:00Z", "02:30:00", "2026-03-30T00:30:00Z"),
+        ("2026-10-25T00:45:00Z", "02:30:00", "2026-10-25T01:30:00Z"),
+    ],
+)
+def test_departure_time_only_uses_next_local_occurrence(hass, now, time, expected):
+    dt_util.set_default_time_zone(ZoneInfo("Europe/Amsterdam"))
+    hass.states.async_set(
+        "input_datetime.departure", time, {"has_date": False, "has_time": True}
+    )
+    assert _departure_deadline(
+        hass, "input_datetime.departure", datetime.fromisoformat(now)
+    ) == datetime.fromisoformat(expected)
+
+
+@pytest.mark.parametrize(
+    ("entity", "value", "attributes", "expected"),
+    [
+        (
+            "sensor.departure",
+            "2026-12-01T13:00:00Z",
+            {"device_class": "timestamp"},
+            "2026-12-01T13:00:00Z",
+        ),
+        ("datetime.departure", "2026-12-01T13:00:00+01:00", {}, "2026-12-01T12:00:00Z"),
+        (
+            "input_datetime.departure",
+            "2026-12-01 13:00:00",
+            {"has_time": True, "has_date": True},
+            "2026-12-01T12:00:00Z",
+        ),
+        (
+            "input_datetime.departure",
+            "2026-03-29 02:30:00",
+            {"has_time": True, "has_date": True},
+            None,
+        ),
+        (
+            "input_datetime.departure",
+            "25:00:00",
+            {"has_time": True, "has_date": False},
+            None,
+        ),
+        (
+            "input_datetime.departure",
+            "2026-12-01",
+            {"has_time": False, "has_date": True},
+            None,
+        ),
+        ("sensor.departure", "2026-12-01T13:00:00Z", {}, None),
+        (
+            "sensor.departure",
+            "2026-12-01 13:00:00",
+            {"device_class": "timestamp"},
+            None,
+        ),
+        ("datetime.departure", "2026-99-01T13:00:00Z", {}, None),
+        ("datetime.departure", "invalid", {}, None),
+        ("datetime.departure", "unknown", {}, None),
+        ("datetime.departure", "2026-12-01T13:00:00Z", {"restored": True}, None),
+    ],
+)
+def test_departure_deadline_requires_resolvable_fresh_time(
+    hass, entity, value, attributes, expected
+):
+    dt_util.set_default_time_zone(ZoneInfo("Europe/Amsterdam"))
+    now = datetime(2026, 12, 1, 8, tzinfo=UTC)
+    assert _departure_deadline(hass, entity, now) is None
+    hass.states.async_set(entity, value, attributes)
+    assert _departure_deadline(hass, entity, now) == (
+        datetime.fromisoformat(expected) if expected else None
     )
 
 

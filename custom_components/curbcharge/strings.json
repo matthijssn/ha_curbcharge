@@ -256,7 +256,10 @@
           "power_entity": "Vehicle charging-power sensor (optional)",
           "power_attribute": "Charging-power attribute (optional)",
           "target_soc": "Target charge (%)",
-          "assumed_power_kw": "Assumed vehicle charging power (kW)"
+          "assumed_power_kw": "Assumed vehicle charging power (kW)",
+          "departure_entity": "Departure deadline entity (optional)",
+          "departure_buffer_minutes": "Travel/walking buffer (minutes)",
+          "departure_favourite_ids": "Favorites for the departure goal"
         },
         "data_description": {
           "soc_entity": "Required together with usable capacity. The sensor state must report %; a selected attribute is interpreted as a percentage.",
@@ -266,7 +269,10 @@
           "power_entity": "Optional and used only for duration. The sensor state must report kW; a selected attribute is interpreted as kW. Invalid or unavailable values do not fall back.",
           "power_attribute": "Read a numeric attribute instead of the sensor state; its value is interpreted in kW without conversion.",
           "target_soc": "Choose a target from 0 to 100%. Defaults to 100%. A target below current charge means zero energy is needed.",
-          "assumed_power_kw": "Optional alternative to a power sensor for duration. Enter a finite positive kW value; do not set both power sources."
+          "assumed_power_kw": "Optional alternative to a power sensor for duration. Enter a finite positive kW value; do not set both power sources.",
+          "departure_entity": "Optional timestamp sensor, datetime entity, or input_datetime with a time. Time-only helpers use the next local occurrence. Clear to disable departure goals.",
+          "departure_buffer_minutes": "Time reserved for travel and walking, subtracted from the latest charging start. Must be non-negative; charging duration still uses vehicle power only.",
+          "departure_favourite_ids": "Choose saved favorites only. The goal reuses your target charge; it never substitutes another nearby charger. Save favorites under General settings first."
         }
       },
       "personalization": {
@@ -306,8 +312,8 @@
       "invalid_favourites": "One or more selected favourites are no longer available. Refresh the options and try again.",
       "invalid_personalization_profile": "Enter a valid profile. Power and price must be finite and nonnegative, a maximum price needs a three-letter currency, operator references need a supported provider prefix, and an operator cannot be both preferred and excluded.",
       "invalid_saved_personalization_profile": "The saved personalization profile is malformed or uses an unsupported schema version. Review the fields and save a valid profile to replace it.",
-      "invalid_ev_estimate_settings": "Use state-of-charge and capacity sensors together, choose a power sensor or a positive assumed power (not both), and set a target from 0 to 100%.",
-      "invalid_saved_ev_estimate_settings": "Saved EV estimate settings are invalid. Review the sensors, attributes, and target, then save them again."
+      "invalid_ev_estimate_settings": "Use state-of-charge and capacity sensors together, choose a power sensor or a positive assumed power (not both), and set a target from 0 to 100%. Departure goals also require a time entity, saved favorites, and a non-negative travel buffer.",
+      "invalid_saved_ev_estimate_settings": "Saved EV estimate settings are invalid. Review the sensors, attributes, and target, then save them again. Departure goals also require a time entity, saved favorites, and a non-negative travel buffer."
     }
   },
   "services": {
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Nearby stations with comparable prices"
+      },
+      "departure_goal": {
+        "name": "Departure goal",
+        "state": {
+          "target_met": "Target met",
+          "on_track": "On track",
+          "urgent": "Leave soon",
+          "not_achievable": "Not achievable from current reports"
+        }
       }
     }
   }

@@ -12,6 +12,7 @@ from . import CurbChargeConfigEntry
 from .const import (
     CONF_API_TOKEN,
     CONF_ENTRY_NAME,
+    CONF_EV_ESTIMATES,
     CONF_FAVOURITES,
     CONF_INCLUDE_UNKNOWN,
     CONF_LOCATION_ENTITY,
@@ -32,6 +33,7 @@ TO_REDACT = [
     CONF_FAVOURITES,
     CONF_ENTRY_NAME,
     CONF_PERSONALIZATION,
+    CONF_EV_ESTIMATES,
 ]
 
 

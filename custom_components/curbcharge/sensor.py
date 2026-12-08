@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from math import isfinite
 from typing import Any
@@ -30,7 +30,10 @@ from homeassistant.helpers.entity_platform import (
     EntityPlatform,
     async_get_current_platform,
 )
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import (
+    async_track_point_in_utc_time,
+    async_track_state_change_event,
+)
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
@@ -39,6 +42,7 @@ from .coordinator import (
     CurbChargeCoordinator,
     RecommendationResult,
     RecommendationResults,
+    evaluate_recommendations,
 )
 from .entity import (
     CurbChargeStationEntity,
@@ -107,6 +111,7 @@ async def async_setup_entry(
         OperatorInsightsSensor(coordinator, entry),
         EstimatedChargingCostSensor(coordinator, entry),
         EstimatedChargingDurationSensor(coordinator, entry),
+        DepartureGoalSensor(coordinator, entry),
     ]
     _migrate_aggregate_entity_ids(hass, entry, aggregate_entities)
     async_add_entities(aggregate_entities)
@@ -1857,19 +1862,236 @@ class EstimatedChargingDurationSensor(_EVEstimateSensor):
         if estimate_inputs is None:
             return None
         energy_needed, _station = estimate_inputs
-        settings = self._settings
-        power_kw = settings.assumed_power_kw
-        if settings.power_entity is not None:
-            power_kw = _ev_sensor_value(
-                self.coordinator.hass,
-                settings.power_entity,
-                settings.power_attribute,
-                "kW",
+        return _ev_duration_hours(self.coordinator.hass, self._settings, energy_needed)
+
+
+class DepartureGoalSensor(_EVEstimateSensor):
+    """Report whether a charging trip to an opted-in favorite can meet a deadline."""
+
+    _attr_translation_key = "departure_goal"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["target_met", "on_track", "urgent", "not_achievable"]
+    _unique_id_suffix = "departure_goal"
+
+    def __init__(
+        self, coordinator: CurbChargeCoordinator, entry: ConfigEntry[Any]
+    ) -> None:
+        super().__init__(coordinator, entry)
+        self._cancel_update: Callable[[], None] | None = None
+        self._goal = _departure_goal(coordinator, dt_util.utcnow())
+
+    @property
+    def available(self) -> bool:
+        """Provider failures have an explicit unknown reason, not a stale goal."""
+        return True
+
+    @property
+    def native_value(self) -> str | None:
+        return self._goal[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._goal[1]
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._settings.departure_entity is not None:
+            self.async_on_remove(
+                async_track_state_change_event(
+                    self.hass,
+                    [self._settings.departure_entity],
+                    self._handle_vehicle_sensor_change,
+                )
             )
-        if power_kw is None or power_kw <= 0:
+        self.async_on_remove(self._cancel_scheduled_update)
+        self._handle_coordinator_update()
+
+    @callback
+    def _cancel_scheduled_update(self) -> None:
+        if self._cancel_update is not None:
+            self._cancel_update()
+            self._cancel_update = None
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._cancel_scheduled_update()
+        self._goal = _departure_goal(self.coordinator, dt_util.utcnow())
+        if (next_update := self._goal[2]) is not None:
+            self._cancel_update = async_track_point_in_utc_time(
+                self.hass, self._handle_time_change, next_update
+            )
+        self.async_write_ha_state()
+
+    @callback
+    def _handle_vehicle_sensor_change(
+        self, _event: Event[EventStateChangedData]
+    ) -> None:
+        self._handle_coordinator_update()
+
+    @callback
+    def _handle_time_change(self, _now: datetime) -> None:
+        self._handle_coordinator_update()
+
+
+def _departure_deadline(
+    hass: HomeAssistant, entity_id: str, now: datetime
+) -> datetime | None:
+    state = hass.states.get(entity_id)
+    if (
+        state is None
+        or state.state in ("unknown", "unavailable")
+        or state.attributes.get("restored") is True
+        or state.attributes.get("is_stale") is True
+    ):
+        return None
+    domain = entity_id.split(".")[0]
+    if domain == "input_datetime":
+        if state.attributes.get("has_time") is not True:
             return None
-        duration_hours = energy_needed / power_kw
-        return duration_hours if isfinite(duration_hours) else None
+        if state.attributes.get("has_date") is False:
+            time = dt_util.parse_time(state.state)
+            if time is None:
+                return None
+            return dt_util.as_utc(
+                dt_util.find_next_time_expression_time(
+                    dt_util.as_local(now + timedelta(seconds=1)),
+                    [time.second],
+                    [time.minute],
+                    [time.hour],
+                )
+            )
+    elif domain == "sensor" and state.attributes.get("device_class") != "timestamp":
+        return None
+    try:
+        departure = dt_util.parse_datetime(state.state)
+    except ValueError:
+        return None
+    if departure is None:
+        return None
+    if departure.tzinfo is None:
+        if domain != "input_datetime":
+            return None
+        local_departure = departure.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
+        if (
+            dt_util.as_local(dt_util.as_utc(local_departure)).replace(tzinfo=None)
+            != departure
+        ):
+            return None
+        departure = local_departure
+    return dt_util.as_utc(departure)
+
+
+def _departure_goal(
+    coordinator: CurbChargeCoordinator, now: datetime
+) -> tuple[str | None, dict[str, Any], datetime | None]:
+    settings = coordinator.ev_estimate_settings
+    hass = coordinator.hass
+    attributes: dict[str, Any] = {
+        "departure": None,
+        "latest_leave": None,
+        "target_soc": settings.target_soc,
+        "energy_needed_kwh": None,
+        "duration_hours": None,
+        "buffer_minutes": settings.departure_buffer_minutes,
+        "urgency_minutes": 30,
+        "selected_favorite_ids": list(settings.departure_favourite_ids),
+        "available_favorites": [],
+    }
+    changes: list[datetime] = []
+
+    def result(
+        state: str | None, reason: str
+    ) -> tuple[str | None, dict[str, Any], datetime | None]:
+        return (
+            state,
+            {**attributes, "reason": reason},
+            min((change for change in changes if change > now), default=None),
+        )
+
+    if settings.departure_entity is None:
+        return result(None, "disabled")
+    soc = (
+        _ev_sensor_value(hass, settings.soc_entity, settings.soc_attribute, "%")
+        if settings.soc_entity is not None
+        else None
+    )
+    if soc is None or not 0 <= soc <= 100:
+        return result(None, "invalid_soc")
+    if soc >= settings.target_soc:
+        attributes["energy_needed_kwh"] = 0
+        return result("target_met", "target_met")
+    departure = _departure_deadline(hass, settings.departure_entity, now)
+    if departure is None:
+        return result(None, "invalid_departure")
+    attributes["departure"] = departure.isoformat()
+    if departure <= now:
+        return result(None, "departure_passed")
+    changes.append(departure)
+    energy = _ev_energy_needed(hass, settings)
+    if energy is None:
+        return result(None, "invalid_capacity")
+    attributes["energy_needed_kwh"] = energy
+    duration = _ev_duration_hours(hass, settings, energy)
+    if duration is None:
+        return result(None, "invalid_power")
+    attributes["duration_hours"] = duration
+    try:
+        latest_leave = departure - timedelta(
+            hours=duration, minutes=settings.departure_buffer_minutes
+        )
+        urgent_at = latest_leave - timedelta(minutes=30)
+    except OverflowError:
+        return result(None, "invalid_duration")
+    attributes["latest_leave"] = latest_leave.isoformat()
+    changes.extend((latest_leave, urgent_at))
+    if not coordinator.last_update_success:
+        return result(None, "provider_unavailable")
+    selected = [
+        station
+        for station_id in settings.departure_favourite_ids
+        if station_id in coordinator.favourite_ids
+        and (station := (coordinator.data or {}).get(station_id)) is not None
+        and station.provider == coordinator.provider_id
+        and not station.is_stale
+        and station.is_open is not False
+        and station.has_available_connectors is True
+    ]
+    if coordinator.personalization_profile.enabled:
+        evaluation = evaluate_recommendations(
+            selected,
+            selected,
+            personalization_profile=coordinator.personalization_profile,
+        )
+        selected = [
+            item.candidate.station
+            for item in evaluation.personalization_evaluations.values()
+            if item.personalized_rank is not None
+        ]
+    attributes["available_favorites"] = [
+        {"station_id": station.provider_id, "station_name": station.name}
+        for station in selected
+    ]
+    if now >= latest_leave:
+        return result("not_achievable", "insufficient_time")
+    if not selected:
+        return result("not_achievable", "no_suitable_available_favorite")
+    if now >= urgent_at:
+        return result("urgent", "leave_soon")
+    return result("on_track", "time_available")
+
+
+def _ev_duration_hours(
+    hass: HomeAssistant, settings: EVEstimateSettings, energy_needed: float
+) -> float | None:
+    power_kw = settings.assumed_power_kw
+    if settings.power_entity is not None:
+        power_kw = _ev_sensor_value(
+            hass, settings.power_entity, settings.power_attribute, "kW"
+        )
+    if power_kw is None or power_kw <= 0:
+        return None
+    duration_hours = energy_needed / power_kw
+    return duration_hours if isfinite(duration_hours) else None
 
 
 def _ev_energy_needed(

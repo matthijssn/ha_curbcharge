@@ -2070,6 +2070,87 @@ async def test_options_flow_rejects_incomplete_ev_estimate_inputs(hass):
     assert result["errors"] == {"base": "invalid_ev_estimate_settings"}
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "entity", ["input_datetime.trip", "datetime.trip", "sensor.trip"]
+)
+async def test_options_flow_saves_departure_goal_and_can_disable_it(
+    hass, sample_stations, entity
+):
+    favorite = FavouriteStationReference.from_station(sample_stations[0])
+    hass.states.async_set(
+        entity,
+        "2026-12-01T13:00:00+00:00",
+        {"device_class": "timestamp", "has_time": True, "has_date": True},
+    )
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=_station_options(),
+        options={CONF_FAVOURITES: [favorite.as_config()]},
+    )
+    entry.add_to_hass(hass)
+    settings = EVEstimateSettings(
+        soc_entity="sensor.ev_soc",
+        capacity_entity="sensor.ev_capacity",
+        assumed_power_kw=6,
+        target_soc=80,
+        departure_entity=entity,
+        departure_buffer_minutes=15,
+        departure_favourite_ids=(favorite.provider_id,),
+    )
+    result = await _open_options_step(hass, entry, "ev_estimates")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], settings.as_config()
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert EVEstimateSettings.from_config(entry.options[CONF_EV_ESTIMATES]) == settings
+    assert entry.options[CONF_FAVOURITES] == [favorite.as_config()]
+    result = await _open_options_step(hass, entry, "ev_estimates")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], replace(settings, departure_entity=None).as_config()
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_EV_ESTIMATES]["departure_entity"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "problem", ["missing_entity", "date_only", "not_timestamp", "not_favorite"]
+)
+async def test_options_flow_rejects_invalid_departure_selection(
+    hass, sample_stations, problem
+):
+    favorite = FavouriteStationReference.from_station(sample_stations[0])
+    entity = "input_datetime.trip" if problem == "date_only" else "sensor.trip"
+    if problem != "missing_entity":
+        hass.states.async_set(
+            entity,
+            "2026-12-01",
+            {
+                "has_time": False,
+                "device_class": "timestamp" if problem != "not_timestamp" else "power",
+            },
+        )
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=_station_options(),
+        options={CONF_FAVOURITES: [favorite.as_config()]},
+    )
+    entry.add_to_hass(hass)
+    result = await _open_options_step(hass, entry, "ev_estimates")
+    settings = EVEstimateSettings(
+        departure_entity=entity,
+        departure_favourite_ids=(favorite.provider_id,),
+    )
+    if problem == "not_favorite":
+        hass.config_entries.async_update_entry(entry, options={CONF_FAVOURITES: []})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], settings.as_config()
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_ev_estimate_settings"}
+
+
 def test_personalization_form_conversion_defaults_and_rejects_bad_inputs():
     profile = config_flow._personalization_profile_from_input({})
     assert not profile.enabled
