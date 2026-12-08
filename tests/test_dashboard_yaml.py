@@ -341,7 +341,14 @@ async def test_move_car_fractional_buffer_uses_native_second_precision(hass, fre
     freezer.move_to("2026-01-10T10:00:00+00:00")
     reminders, errors = await _setup_move_car(hass, {"walk_back_minutes": 0.01})
     now = dt_util.utcnow()
-    await _start_stop(hass, now + timedelta(seconds=2), now + timedelta(seconds=3))
+    await _start_stop(hass, now + timedelta(seconds=600), now + timedelta(seconds=900))
+    assert (
+        hass.states.get("input_datetime.curbcharge_move_reminder_at").attributes[
+            "timestamp"
+        ]
+        == now.timestamp() + 599
+    )
+    await _advance_stop_time(hass, freezer, 598)
     assert not reminders
     await _advance_stop_time(hass, freezer, 1)
     assert len(reminders) == 1
