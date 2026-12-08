@@ -38,6 +38,14 @@ blueprint:
         entity:
           domain: input_datetime
           multiple: true
+    reminder_time:
+      name: Calculated reminder time
+      description: >
+        A separate date-and-time helper managed by this automation. Do not
+        select it as a parking/idle-fee deadline or edit it manually.
+      selector:
+        entity:
+          domain: input_datetime
     walk_back_minutes:
       name: Walk-back buffer
       description: Minutes subtracted from the deadline, never a grace period.
@@ -62,6 +70,7 @@ variables:
   sent_entity: !input reminder_sent
   station_helper: !input station_label
   deadline_entities: !input deadline_entities
+  reminder_helper: !input reminder_time
   walk_back_minutes: !input walk_back_minutes
 
 trigger:
@@ -81,6 +90,8 @@ trigger:
     event: start
   - platform: event
     event_type: automation_reloaded
+  - platform: time
+    at: !input reminder_time
 
 action:
   - if: "{{ is_state(active_entity, 'off') }}"
@@ -102,6 +113,12 @@ action:
           The walk-back buffer must be a non-negative number of minutes.
         {% elif deadline_entities | count == 0 %}
           Select at least one parking or idle-fee deadline helper.
+        {% elif reminder_helper in deadline_entities %}
+          Calculated reminder time must be separate from the parking/idle-fee deadlines.
+        {% elif states(reminder_helper) in ['unknown', 'unavailable']
+           or state_attr(reminder_helper, 'has_date') is not true
+           or state_attr(reminder_helper, 'has_time') is not true %}
+          Calculated reminder time must use an available date-and-time helper.
         {% else %}
           {% set ns = namespace(invalid=[]) %}
           {% for entity in deadline_entities %}
@@ -136,10 +153,16 @@ action:
             | sort(attribute='attributes.timestamp') | first).entity_id }}
       deadline: "{{ as_datetime(state_attr(deadline_entity, 'timestamp')).isoformat() }}"
       reminder_at: >-
-        {{ as_datetime(as_timestamp(deadline)
-           - (walk_back_minutes | float * 60)).isoformat() }}
-  - delay:
-      seconds: "{{ [0, as_timestamp(reminder_at) - as_timestamp(now())] | max }}"
+        {{ as_datetime((as_timestamp(deadline)
+           - (walk_back_minutes | float * 60)) | round(0, 'floor')).isoformat() }}
+  - if: "{{ as_timestamp(reminder_at) > as_timestamp(now()) }}"
+    then:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: !input reminder_time
+        data:
+          timestamp: "{{ as_timestamp(reminder_at) }}"
+      - stop: Waiting for the calculated reminder time
   - condition: template
     value_template: "{{ is_state(active_entity, 'on') and is_state(sent_entity, 'off') }}"
   - action: input_boolean.turn_on

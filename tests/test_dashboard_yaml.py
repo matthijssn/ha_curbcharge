@@ -336,6 +336,19 @@ async def test_move_car_uses_earliest_deadline_minus_buffer(
 
 @pytest.mark.asyncio
 @pytest.mark.timeout(15)
+async def test_move_car_fractional_buffer_uses_native_second_precision(hass, freezer):
+    freezer.move_to("2026-01-10T10:00:00+00:00")
+    reminders, errors = await _setup_move_car(hass, {"walk_back_minutes": 0.01})
+    now = dt_util.utcnow()
+    await _start_stop(hass, now + timedelta(seconds=2), now + timedelta(seconds=3))
+    assert not reminders
+    await _advance_stop_time(hass, freezer, 1)
+    assert len(reminders) == 1
+    assert not errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.timeout(15)
 @pytest.mark.parametrize("change", ["cancel", "replace", "extend", "shorten"])
 async def test_move_car_cancels_or_replaces_pending_wait(hass, freezer, change):
     freezer.move_to("2026-01-10T10:00:00+00:00")
@@ -446,6 +459,10 @@ async def test_move_car_recovers_restored_helpers_without_timer_event(
         (
             {"reminder_sent": "input_boolean.curbcharge_stop_active"},
             "different toggle",
+        ),
+        (
+            {"reminder_time": "input_datetime.curbcharge_parking_until"},
+            "separate from",
         ),
     ],
 )

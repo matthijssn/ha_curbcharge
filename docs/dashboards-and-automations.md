@@ -790,6 +790,8 @@ your stop, and the reminder never means charging has finished.
 
 Create two **Toggle** helpers, a **Text** helper for your selected station, and
 one or two **Date and/or time** helpers with **both date and time enabled**.
+Add one more date-and-time helper for the **Calculated reminder time**; the
+Blueprint manages it, so do not edit it or select it as a deadline.
 Select the applicable parking-limit and/or idle-fee deadline helpers in the
 Blueprint. Every selected deadline must be set; if only one limit applies,
 select only that helper, rather than inventing a second deadline. Select your
@@ -798,6 +800,8 @@ notification action and a non-negative walk-back buffer in minutes.
 The reminder is scheduled at **the earliest deadline minus the buffer**. For
 example, parking until 14:00, idle fees from 13:45, and a 10-minute walk produce
 a 13:35 reminder. This does not add grace time or calculate fees.
+Native date/time helpers use whole seconds; fractional-minute buffers round
+the reminder down to the earlier second, not past the requested reminder time.
 Missing station labels, unavailable helpers, incomplete date/time helpers,
 and invalid buffers produce an in-app setup notification and an automation
 trace error instead of scheduling a misleading reminder.
@@ -825,6 +829,10 @@ input_datetime:
     has_time: true
   curbcharge_idle_from:
     name: CurbCharge idle fees from
+    has_date: true
+    has_time: true
+  curbcharge_move_reminder_at:
+    name: CurbCharge calculated reminder time
     has_date: true
     has_time: true
 
@@ -892,6 +900,7 @@ automation:
         deadline_entities:
           - input_datetime.curbcharge_parking_until
           - input_datetime.curbcharge_idle_from
+        reminder_time: input_datetime.curbcharge_move_reminder_at
         walk_back_minutes: 10
         notification_action:
           - action: notify.notify
@@ -912,12 +921,15 @@ the start script turns it off first, updates the inputs, resets reminder
 history, and only then activates the replacement.
 
 Editing a deadline while active reschedules a pending reminder and cancels the
-old wait. Once a reminder has been attempted, edits do not send another one.
+old schedule. Once a reminder has been attempted, edits do not send another one.
 Each automation needs its own helper set. Do not set `initial` on these helpers:
 their native restored state must preserve the active stop, selected station,
 deadlines, and reminder-attempt flag across restarts. No integration session
 services or custom storage are involved.
 
+The calculated helper drives a native time trigger, not a long-running
+automation delay that could hold up startup. Cancellation leaves its displayed
+time in place, but the inactive stop suppresses any action at that time.
 Home Assistant startup and automation reload both re-evaluate the saved stop.
 A reminder that became due offline runs as soon as Home Assistant starts;
 future reminders resume waiting. Nothing can deliver while Home Assistant is
