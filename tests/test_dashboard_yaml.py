@@ -1,9 +1,22 @@
-"""Tests for the documented native CurbCharge dashboard YAML."""
+"""Tests for documented native CurbCharge dashboards and automations."""
 
+from datetime import timedelta
 from pathlib import Path
 
+import pytest
 import yaml
+from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
+from homeassistant.components.blueprint import Blueprint, BlueprintInputs
+from homeassistant.core import CoreState, State
 from homeassistant.helpers.template import Template
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from homeassistant.util import yaml as yaml_util
+from pytest_homeassistant_custom_component.common import (
+    async_fire_time_changed,
+    async_mock_service,
+    mock_restore_cache,
+)
 
 REPOSITORY_ROOT = Path(__file__).parent.parent
 README_PATH = REPOSITORY_ROOT / "README.md"
@@ -214,3 +227,336 @@ def test_coverage_aware_availability_history_example(hass):
         assert float(coverage.async_render()) == 50
     else:
         assert coverage.async_render().strip() == "unknown"
+
+
+async def _setup_move_car(hass, input_overrides=None):
+    hass.set_state(CoreState.not_running)
+    guide = GUIDE_PATH.read_text(encoding="utf-8")
+    config = _yaml_block_containing(guide, "name: CurbCharge stop active")
+    automation = config["automation"][0]
+    inputs = automation["use_blueprint"]["input"]
+    inputs.update(
+        {
+            "walk_back_minutes": 2,
+            "notification_action": [
+                {
+                    "action": "notify.move_car_test",
+                    "data": {
+                        "message": "{{ station_name }}",
+                        "data": {
+                            "deadline_entity": "{{ deadline_entity }}",
+                            "deadline": "{{ deadline }}",
+                            "reminder_at": "{{ reminder_at }}",
+                        },
+                    },
+                }
+            ],
+        }
+    )
+    inputs.update(input_overrides or {})
+    path = (
+        REPOSITORY_ROOT
+        / "blueprints"
+        / "automation"
+        / "curbcharge"
+        / "remind_to_move_car.yaml"
+    )
+    blueprint = Blueprint(
+        yaml_util.load_yaml_dict(path),
+        path=str(path),
+        expected_domain="automation",
+        schema=AUTOMATION_BLUEPRINT_SCHEMA,
+    )
+    blueprint_inputs = BlueprintInputs(blueprint, automation)
+    blueprint_inputs.validate()
+    config["automation"] = [blueprint_inputs.async_substitute()]
+    for domain in (
+        "input_boolean",
+        "input_text",
+        "input_datetime",
+        "persistent_notification",
+        "script",
+    ):
+        assert await async_setup_component(hass, domain, config)
+    reminders = async_mock_service(hass, "notify", "move_car_test")
+    errors = async_mock_service(hass, "persistent_notification", "create")
+    assert await async_setup_component(hass, "automation", config)
+    await hass.async_start()
+    await hass.async_block_till_done()
+    return reminders, errors
+
+
+async def _start_stop(hass, parking_until, idle_from, station="Library"):
+    await hass.services.async_call(
+        "script",
+        "curbcharge_start_stop",
+        {
+            "station_name": station,
+            "parking_until": dt_util.as_local(parking_until).isoformat(),
+            "idle_from": dt_util.as_local(idle_from).isoformat(),
+        },
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+
+async def _advance_stop_time(hass, freezer, seconds):
+    freezer.tick(timedelta(seconds=seconds))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+
+
+@pytest.mark.asyncio
+@pytest.mark.timeout(15)
+@pytest.mark.parametrize(
+    ("limits", "parking_seconds", "idle_seconds", "earliest"),
+    [
+        (["parking_until"], 600, 900, "parking_until"),
+        (["idle_from"], 600, 900, "idle_from"),
+        (["parking_until", "idle_from"], 600, 900, "parking_until"),
+        (["parking_until", "idle_from"], 900, 600, "idle_from"),
+    ],
+)
+async def test_move_car_uses_earliest_deadline_minus_buffer(
+    hass, freezer, limits, parking_seconds, idle_seconds, earliest
+):
+    freezer.move_to("2026-01-10T10:00:00+00:00")
+    reminders, errors = await _setup_move_car(
+        hass,
+        {"deadline_entities": [f"input_datetime.curbcharge_{key}" for key in limits]},
+    )
+    now = dt_util.utcnow()
+    await _start_stop(
+        hass,
+        now + timedelta(seconds=parking_seconds),
+        now + timedelta(seconds=idle_seconds),
+    )
+    for public_state in ("available", "none_available", "unavailable"):
+        hass.states.async_set("sensor.favorite_status", public_state)
+        await hass.async_block_till_done()
+    seconds = parking_seconds if earliest == "parking_until" else idle_seconds
+    await _advance_stop_time(hass, freezer, seconds - 120 - 1)
+    assert not reminders
+    await _advance_stop_time(hass, freezer, 1)
+    assert len(reminders) == 1
+    assert reminders[0].data["message"] == "Library"
+    data = reminders[0].data["data"]
+    assert data["deadline_entity"] == f"input_datetime.curbcharge_{earliest}"
+    assert dt_util.parse_datetime(data["deadline"]) == now + timedelta(seconds=seconds)
+    assert dt_util.parse_datetime(data["reminder_at"]) == now + timedelta(
+        seconds=seconds - 120
+    )
+    assert hass.states.is_state("input_boolean.curbcharge_stop_active", "on")
+    assert hass.states.is_state("input_boolean.curbcharge_move_reminder_sent", "on")
+    assert not errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.timeout(15)
+async def test_move_car_fractional_buffer_uses_native_second_precision(hass, freezer):
+    freezer.move_to("2026-01-10T10:00:00+00:00")
+    reminders, errors = await _setup_move_car(hass, {"walk_back_minutes": 0.01})
+    now = dt_util.utcnow()
+    await _start_stop(hass, now + timedelta(seconds=600), now + timedelta(seconds=900))
+    assert (
+        hass.states.get("input_datetime.curbcharge_move_reminder_at").attributes[
+            "timestamp"
+        ]
+        == now.timestamp() + 599
+    )
+    await _advance_stop_time(hass, freezer, 598)
+    assert not reminders
+    await _advance_stop_time(hass, freezer, 1)
+    assert len(reminders) == 1
+    assert not errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.timeout(15)
+@pytest.mark.parametrize("change", ["cancel", "replace", "extend", "shorten"])
+async def test_move_car_cancels_or_replaces_pending_wait(hass, freezer, change):
+    freezer.move_to("2026-01-10T10:00:00+00:00")
+    reminders, errors = await _setup_move_car(hass)
+    now = dt_util.utcnow()
+    await _start_stop(hass, now + timedelta(seconds=600), now + timedelta(seconds=1200))
+    await _advance_stop_time(hass, freezer, 60)
+    if change == "cancel":
+        await hass.services.async_call(
+            "script", "curbcharge_cancel_stop", blocking=True
+        )
+    elif change == "replace":
+        await _start_stop(
+            hass,
+            now + timedelta(seconds=900),
+            now + timedelta(seconds=1200),
+            "Supermarket",
+        )
+    else:
+        await hass.services.async_call(
+            "input_datetime",
+            "set_datetime",
+            {
+                "entity_id": "input_datetime.curbcharge_parking_until",
+                "timestamp": now.timestamp() + (300 if change == "shorten" else 900),
+            },
+            blocking=True,
+        )
+    await hass.async_block_till_done()
+    await _advance_stop_time(hass, freezer, 119)
+    assert not reminders
+    await _advance_stop_time(hass, freezer, 1)
+    assert len(reminders) == (1 if change == "shorten" else 0)
+    await _advance_stop_time(hass, freezer, 300)
+    assert len(reminders) == (1 if change == "shorten" else 0)
+    await _advance_stop_time(hass, freezer, 300)
+    assert len(reminders) == (0 if change == "cancel" else 1)
+    if change == "replace":
+        assert reminders[0].data["message"] == "Supermarket"
+    assert not errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.timeout(15)
+@pytest.mark.parametrize(
+    ("active", "sent", "deadline_seconds", "expected"),
+    [
+        ("on", "off", -60, 1),
+        ("on", "off", 600, 1),
+        ("on", "on", -60, 0),
+        ("off", "off", -60, 0),
+    ],
+)
+async def test_move_car_recovers_restored_helpers_without_timer_event(
+    hass, freezer, active, sent, deadline_seconds, expected
+):
+    freezer.move_to("2026-01-10T10:00:00+00:00")
+    now = dt_util.utcnow()
+    deadline = now + timedelta(seconds=deadline_seconds)
+    mock_restore_cache(
+        hass,
+        [
+            State("input_boolean.curbcharge_stop_active", active),
+            State("input_boolean.curbcharge_move_reminder_sent", sent),
+            State("input_text.curbcharge_stop_station", "Restored station"),
+            State(
+                "input_datetime.curbcharge_parking_until",
+                dt_util.as_local(deadline).strftime("%Y-%m-%d %H:%M:%S"),
+            ),
+        ],
+    )
+    reminders, errors = await _setup_move_car(
+        hass, {"deadline_entities": ["input_datetime.curbcharge_parking_until"]}
+    )
+    if deadline_seconds > 0:
+        assert not reminders
+        await _advance_stop_time(hass, freezer, deadline_seconds - 120)
+    assert len(reminders) == expected
+    if expected:
+        assert reminders[0].data["message"] == "Restored station"
+    await hass.services.async_call(
+        "input_datetime",
+        "set_datetime",
+        {
+            "entity_id": "input_datetime.curbcharge_parking_until",
+            "timestamp": now.timestamp() - 300,
+        },
+        blocking=True,
+    )
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+    assert len(reminders) == expected
+    assert not errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.timeout(15)
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"station_label": "input_text.missing"}, "station name"),
+        ({"deadline_entities": []}, "at least one"),
+        (
+            {"deadline_entities": ["input_datetime.missing"]},
+            "valid date and time",
+        ),
+        ({"walk_back_minutes": -1}, "non-negative"),
+        (
+            {"reminder_sent": "input_boolean.curbcharge_stop_active"},
+            "different toggle",
+        ),
+        (
+            {"reminder_time": "input_datetime.curbcharge_parking_until"},
+            "separate from",
+        ),
+    ],
+)
+async def test_move_car_surfaces_invalid_inputs(hass, freezer, overrides, message):
+    freezer.move_to("2026-01-10T10:00:00+00:00")
+    reminders, errors = await _setup_move_car(hass, overrides)
+    now = dt_util.utcnow()
+    await _start_stop(hass, now + timedelta(seconds=600), now + timedelta(seconds=900))
+    assert errors
+    assert message in errors[-1].data["message"]
+    assert not reminders
+    await _advance_stop_time(hass, freezer, 1000)
+    assert not reminders
+
+
+@pytest.mark.asyncio
+@pytest.mark.timeout(15)
+@pytest.mark.parametrize("invalid", ["blank_station", "time_only", "unavailable"])
+async def test_move_car_invalidated_inputs_cancel_old_wait(hass, freezer, invalid):
+    freezer.move_to("2026-01-10T10:00:00+00:00")
+    reminders, errors = await _setup_move_car(hass)
+    now = dt_util.utcnow()
+    await _start_stop(hass, now + timedelta(seconds=600), now + timedelta(seconds=900))
+    if invalid == "blank_station":
+        await hass.services.async_call(
+            "input_text",
+            "set_value",
+            {"entity_id": "input_text.curbcharge_stop_station", "value": "  "},
+            blocking=True,
+        )
+    else:
+        entity_id = "input_datetime.curbcharge_parking_until"
+        previous = hass.states.get(entity_id)
+        hass.states.async_set(
+            entity_id,
+            "unavailable" if invalid == "unavailable" else previous.state,
+            {**previous.attributes, "has_date": invalid != "time_only"},
+        )
+    await hass.async_block_till_done()
+    assert errors
+    await _advance_stop_time(hass, freezer, 1000)
+    assert not reminders
+
+
+@pytest.mark.asyncio
+@pytest.mark.timeout(15)
+async def test_move_car_failed_action_requires_explicit_retry(hass, freezer):
+    freezer.move_to("2026-01-10T10:00:00+00:00")
+    reminders, errors = await _setup_move_car(
+        hass,
+        {
+            "notification_action": [
+                {"action": "notify.move_car_test"},
+                {"stop": "Simulated delivery failure", "error": True},
+            ]
+        },
+    )
+    now = dt_util.utcnow()
+    await _start_stop(hass, now, now)
+    assert len(reminders) == 1
+    assert hass.states.is_state("input_boolean.curbcharge_move_reminder_sent", "on")
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+    assert len(reminders) == 1
+    await hass.services.async_call(
+        "input_boolean",
+        "turn_off",
+        {"entity_id": "input_boolean.curbcharge_move_reminder_sent"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert len(reminders) == 2
+    assert not errors
