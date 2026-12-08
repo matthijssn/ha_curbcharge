@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.const import PERCENTAGE, EntityCategory
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.curbcharge.const import (
@@ -654,13 +655,8 @@ def test_departure_goal_never_substitutes_an_unselected_station(
         ("2026-10-25T00:45:00Z", "02:30:00", "2026-10-25T01:30:00Z"),
     ],
 )
-def test_departure_time_only_uses_next_local_occurrence(
-    hass, monkeypatch, now, time, expected
-):
-    monkeypatch.setattr(
-        "custom_components.curbcharge.sensor.dt_util.DEFAULT_TIME_ZONE",
-        ZoneInfo("Europe/Amsterdam"),
-    )
+def test_departure_time_only_uses_next_local_occurrence(hass, now, time, expected):
+    dt_util.set_default_time_zone(ZoneInfo("Europe/Amsterdam"))
     hass.states.async_set(
         "input_datetime.departure", time, {"has_date": False, "has_time": True}
     )
@@ -717,12 +713,9 @@ def test_departure_time_only_uses_next_local_occurrence(
     ],
 )
 def test_departure_deadline_requires_resolvable_fresh_time(
-    hass, monkeypatch, entity, value, attributes, expected
+    hass, entity, value, attributes, expected
 ):
-    monkeypatch.setattr(
-        "custom_components.curbcharge.sensor.dt_util.DEFAULT_TIME_ZONE",
-        ZoneInfo("Europe/Amsterdam"),
-    )
+    dt_util.set_default_time_zone(ZoneInfo("Europe/Amsterdam"))
     now = datetime(2026, 12, 1, 8, tzinfo=UTC)
     assert _departure_deadline(hass, entity, now) is None
     hass.states.async_set(entity, value, attributes)

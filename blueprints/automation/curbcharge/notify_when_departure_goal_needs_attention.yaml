@@ -49,7 +49,7 @@ condition:
     value_template: >-
       {% set goal = trigger.to_state %}
       {% set memory = states(reminder_memory) %}
-      {% set record = memory | from_json(none) if memory else {} %}
+      {% set record = memory | from_json(default=none) if memory else {} %}
       {{ goal is not none
          and goal.state in ['urgent', 'not_achievable']
          and goal.attributes.get('departure') is not none
@@ -72,7 +72,7 @@ action:
       entity_id: !input reminder_memory
     data:
       value: >-
-        {% set record = states(reminder_memory) | from_json({}) %}
+        {% set record = states(reminder_memory) | from_json(default={}) %}
         {% set reasons = record.get('reasons', [])
            if record.get('departure') == departure else [] %}
         {{ dict(departure=departure, reasons=reasons + [reason]) | to_json }}

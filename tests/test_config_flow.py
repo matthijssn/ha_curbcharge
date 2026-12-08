@@ -2140,10 +2140,10 @@ async def test_options_flow_rejects_invalid_departure_selection(
     result = await _open_options_step(hass, entry, "ev_estimates")
     settings = EVEstimateSettings(
         departure_entity=entity,
-        departure_favourite_ids=(
-            "not-a-favorite" if problem == "not_favorite" else favorite.provider_id,
-        ),
+        departure_favourite_ids=(favorite.provider_id,),
     )
+    if problem == "not_favorite":
+        hass.config_entries.async_update_entry(entry, options={CONF_FAVOURITES: []})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], settings.as_config()
     )

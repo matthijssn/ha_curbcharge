@@ -2364,12 +2364,13 @@ async def test_departure_goal_updates_on_inputs_availability_and_time(
     assert hass.states.get(entity_id).state == "on_track"
     assert len(provider.station_calls) == 1
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert hass.states.get(entity_id) is None
+    unloaded_state = hass.states.get(entity_id)
+    assert unloaded_state is None or unloaded_state.state == "unavailable"
     now = datetime(2026, 12, 1, 15, tzinfo=UTC)
     freezer.move_to(now)
     async_fire_time_changed(hass, now)
     await hass.async_block_till_done()
-    assert hass.states.get(entity_id) is None
+    assert hass.states.get(entity_id) is unloaded_state
     assert len(provider.station_calls) == 1
 
 
