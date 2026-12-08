@@ -1,0 +1,150 @@
+blueprint:
+  name: CurbCharge move-car reminder
+  description: >
+    Remind you to return to an explicitly started charging stop. Uses native
+    helpers, not public connector status. The earliest selected parking or
+    idle-fee deadline minus the walk-back buffer determines the reminder.
+    See the setup guide for start/cancel scripts and helper restoration.
+    Keep each helper set exclusive to one automation.
+  domain: automation
+  source_url: https://github.com/matthijssn/ha_curbcharge/blob/main/blueprints/automation/curbcharge/remind_to_move_car.yaml
+  input:
+    session_active:
+      name: Stop active
+      description: Toggle helper controlled by your explicit start/cancel actions.
+      selector:
+        entity:
+          domain: input_boolean
+    reminder_sent:
+      name: Reminder attempted
+      description: >
+        A separate toggle helper remembering notification attempts. Reset it
+        only when explicitly starting a new stop or retrying a failed action.
+      selector:
+        entity:
+          domain: input_boolean
+    station_label:
+      name: Selected station
+      description: Text helper holding the station name or identifier you chose.
+      selector:
+        entity:
+          domain: input_text
+    deadline_entities:
+      name: Parking and/or idle-fee deadlines
+      description: >
+        Select at least one date-and-time helper. Every selected helper must
+        have a valid absolute deadline. The earliest one wins.
+      selector:
+        entity:
+          domain: input_datetime
+          multiple: true
+    walk_back_minutes:
+      name: Walk-back buffer
+      description: Minutes subtracted from the deadline, never a grace period.
+      default: 5
+      selector:
+        number:
+          min: 0
+          step: 1
+          unit_of_measurement: min
+          mode: box
+    notification_action:
+      name: Notification action
+      description: >
+        Your action can use station_name, deadline_entity, deadline,
+        reminder_at (ISO timestamps), and walk_back_minutes. An attempt is
+        recorded before this action runs; action failures are not retried.
+      selector:
+        action: {}
+
+variables:
+  active_entity: !input session_active
+  sent_entity: !input reminder_sent
+  station_helper: !input station_label
+  deadline_entities: !input deadline_entities
+  walk_back_minutes: !input walk_back_minutes
+
+trigger:
+  - platform: state
+    entity_id: !input session_active
+  - platform: state
+    entity_id: !input station_label
+  - platform: state
+    entity_id: !input deadline_entities
+  - platform: state
+    entity_id: !input reminder_sent
+    to:
+      - "off"
+      - "unknown"
+      - "unavailable"
+  - platform: homeassistant
+    event: start
+  - platform: event
+    event_type: automation_reloaded
+
+action:
+  - if: "{{ is_state(active_entity, 'off') }}"
+    then:
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: "{{ active_entity }}_move_car_setup"
+      - stop: Stop cancelled or not started
+  - variables:
+      station_name: "{{ states(station_helper) | trim }}"
+      input_error: >-
+        {% if active_entity == sent_entity %}
+          Stop active and Reminder attempted must use different toggle helpers.
+        {% elif states(active_entity) != 'on' or states(sent_entity) not in ['on', 'off'] %}
+          The stop and reminder toggle helpers must be available.
+        {% elif station_name in ['', 'unknown', 'unavailable'] %}
+          Select a station name or identifier before starting the stop.
+        {% elif not is_number(walk_back_minutes) or walk_back_minutes | float < 0 %}
+          The walk-back buffer must be a non-negative number of minutes.
+        {% elif deadline_entities | count == 0 %}
+          Select at least one parking or idle-fee deadline helper.
+        {% else %}
+          {% set ns = namespace(invalid=[]) %}
+          {% for entity in deadline_entities %}
+            {% if states(entity) in ['unknown', 'unavailable']
+               or state_attr(entity, 'has_date') is not true
+               or state_attr(entity, 'has_time') is not true
+               or not is_number(state_attr(entity, 'timestamp')) %}
+              {% set ns.invalid = ns.invalid + [entity] %}
+            {% endif %}
+          {% endfor %}
+          {% if ns.invalid %}
+            Set a valid date and time for: {{ ns.invalid | join(', ') }}.
+          {% endif %}
+        {% endif %}
+  - if: "{{ input_error | trim != '' }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          notification_id: "{{ active_entity }}_move_car_setup"
+          title: CurbCharge move-car reminder needs attention
+          message: "{{ input_error }}"
+      - stop: "{{ input_error }}"
+        error: true
+  - action: persistent_notification.dismiss
+    data:
+      notification_id: "{{ active_entity }}_move_car_setup"
+  - condition: template
+    value_template: "{{ is_state(sent_entity, 'off') }}"
+  - variables:
+      deadline_entity: >-
+        {{ (expand(deadline_entities)
+            | sort(attribute='attributes.timestamp') | first).entity_id }}
+      deadline: "{{ as_datetime(state_attr(deadline_entity, 'timestamp')).isoformat() }}"
+      reminder_at: >-
+        {{ as_datetime(as_timestamp(deadline)
+           - (walk_back_minutes | float * 60)).isoformat() }}
+  - delay:
+      seconds: "{{ [0, as_timestamp(reminder_at) - as_timestamp(now())] | max }}"
+  - condition: template
+    value_template: "{{ is_state(active_entity, 'on') and is_state(sent_entity, 'off') }}"
+  - action: input_boolean.turn_on
+    target:
+      entity_id: !input reminder_sent
+  - sequence: !input notification_action
+
+mode: restart

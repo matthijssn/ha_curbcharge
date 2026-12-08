@@ -979,6 +979,13 @@ conditions; Blueprint and automation notification actions remain user-selected.
 See the
 [favorite services and automation examples](dashboards-and-automations.md#favorite-services-and-automations).
 
+For a charging stop you explicitly start, the
+[move-car reminder Blueprint](dashboards-and-automations.md#move-car-reminders-for-an-explicitly-started-stop)
+uses native Home Assistant helpers to remind you before the earliest parking
+or idle-fee deadline, subtracting your walk-back buffer. It restores reminders
+after restart without inferring your session or charging completion from
+public connector status. No CurbCharge session services are required.
+
 ## Troubleshooting
 
 - **No stations appear:** Check the configured location source, radius,

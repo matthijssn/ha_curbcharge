@@ -781,6 +781,159 @@ ambiguous tariffs are ignored.
 The action receives `station_name`, `station_entity`, `previous_price`,
 `current_price`, `currency`, `price_threshold`, and `threshold_direction`.
 
+### Move-car reminders for an explicitly started stop
+
+Import the [move-car reminder Blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/matthijssn/ha_curbcharge/blob/main/blueprints/automation/curbcharge/remind_to_move_car.yaml)
+separately from installing CurbCharge through HACS. This is a personal reminder,
+not session detection: public connector status never starts, ends, or changes
+your stop, and the reminder never means charging has finished.
+
+Create two **Toggle** helpers, a **Text** helper for your selected station, and
+one or two **Date and/or time** helpers with **both date and time enabled**.
+Select the applicable parking-limit and/or idle-fee deadline helpers in the
+Blueprint. Every selected deadline must be set; if only one limit applies,
+select only that helper, rather than inventing a second deadline. Select your
+notification action and a non-negative walk-back buffer in minutes.
+
+The reminder is scheduled at **the earliest deadline minus the buffer**. For
+example, parking until 14:00, idle fees from 13:45, and a 10-minute walk produce
+a 13:35 reminder. This does not add grace time or calculate fees.
+Missing station labels, unavailable helpers, incomplete date/time helpers,
+and invalid buffers produce an in-app setup notification and an automation
+trace error instead of scheduling a misleading reminder.
+
+The following complete YAML example uses both deadlines. Merge these sections
+with your existing configuration, or use a Home Assistant package. Replace
+`notify.notify` with your configured notification action. For a single limit,
+remove the other date/time helper, script field, setter, and Blueprint input
+list item.
+
+```yaml
+input_boolean:
+  curbcharge_stop_active:
+    name: CurbCharge stop active
+  curbcharge_move_reminder_sent:
+    name: CurbCharge move reminder attempted
+input_text:
+  curbcharge_stop_station:
+    name: CurbCharge selected station
+    max: 255
+input_datetime:
+  curbcharge_parking_until:
+    name: CurbCharge parking until
+    has_date: true
+    has_time: true
+  curbcharge_idle_from:
+    name: CurbCharge idle fees from
+    has_date: true
+    has_time: true
+
+script:
+  curbcharge_start_stop:
+    alias: Start or replace my charging stop
+    mode: single
+    fields:
+      station_name:
+        name: Station name or identifier
+        required: true
+        selector:
+          text: {}
+      parking_until:
+        name: Parking until
+        required: true
+        selector:
+          datetime: {}
+      idle_from:
+        name: Idle fees from
+        required: true
+        selector:
+          datetime: {}
+    sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.curbcharge_stop_active
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.curbcharge_stop_station
+        data:
+          value: "{{ station_name }}"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.curbcharge_parking_until
+        data:
+          datetime: "{{ parking_until }}"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.curbcharge_idle_from
+        data:
+          datetime: "{{ idle_from }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.curbcharge_move_reminder_sent
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.curbcharge_stop_active
+  curbcharge_cancel_stop:
+    alias: Cancel my charging stop
+    sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.curbcharge_stop_active
+
+automation:
+  - id: curbcharge_move_car_reminder
+    alias: Remind me to move my car
+    use_blueprint:
+      path: curbcharge/remind_to_move_car.yaml
+      input:
+        session_active: input_boolean.curbcharge_stop_active
+        reminder_sent: input_boolean.curbcharge_move_reminder_sent
+        station_label: input_text.curbcharge_stop_station
+        deadline_entities:
+          - input_datetime.curbcharge_parking_until
+          - input_datetime.curbcharge_idle_from
+        walk_back_minutes: 10
+        notification_action:
+          - action: notify.notify
+            data:
+              title: Time to return to your car
+              message: >-
+                Return to {{ station_name }}.
+                Your earliest parking/idle-fee deadline is
+                {{ as_local(as_datetime(deadline)).strftime('%H:%M') }}.
+```
+
+Run **Start or replace my charging stop** from **Developer tools > Actions**,
+entering the station name/identifier you chose and the actual local deadlines.
+An automation can also call this script with those fields, for example copying
+a chosen favorite's name into `station_name`. Run **Cancel my charging stop**
+when you leave. Do not turn the active toggle on directly to replace a stop:
+the start script turns it off first, updates the inputs, resets reminder
+history, and only then activates the replacement.
+
+Editing a deadline while active reschedules a pending reminder and cancels the
+old wait. Once a reminder has been attempted, edits do not send another one.
+Each automation needs its own helper set. Do not set `initial` on these helpers:
+their native restored state must preserve the active stop, selected station,
+deadlines, and reminder-attempt flag across restarts. No integration session
+services or custom storage are involved.
+
+Home Assistant startup and automation reload both re-evaluate the saved stop.
+A reminder that became due offline runs as soon as Home Assistant starts;
+future reminders resume waiting. Nothing can deliver while Home Assistant is
+offline. Keep the automation enabled. This uses absolute deadlines, not just
+a timer-finished event that could be missed during downtime.
+
+The attempt flag is saved **before** invoking your action to avoid duplicate
+attempts after restart or deadline edits. A failed/interrupted action is visible
+in the automation trace but is not automatically retried. Explicitly clear the
+reminder-attempt toggle to retry an active stop, or start a replacement stop.
+Cancellation cannot retract a notification already handed to your notification
+service. Abrupt power loss can also lose native helper state not yet saved to
+disk; this is not an exactly-once delivery guarantee. The action receives
+`station_name`, `deadline_entity`, `deadline`, `reminder_at` (ISO timestamps),
+and `walk_back_minutes`.
+
 ### Reading observed availability transitions
 
 For **Available**, `on` and `off` are known provider reports. `unknown` means
