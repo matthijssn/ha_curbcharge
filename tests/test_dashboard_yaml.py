@@ -290,6 +290,7 @@ async def _advance_stop_time(hass, freezer, seconds):
 
 
 @pytest.mark.asyncio
+@pytest.mark.timeout(15)
 @pytest.mark.parametrize(
     ("limits", "parking_seconds", "idle_seconds", "earliest"),
     [
@@ -334,6 +335,7 @@ async def test_move_car_uses_earliest_deadline_minus_buffer(
 
 
 @pytest.mark.asyncio
+@pytest.mark.timeout(15)
 @pytest.mark.parametrize("change", ["cancel", "replace", "extend", "shorten"])
 async def test_move_car_cancels_or_replaces_pending_wait(hass, freezer, change):
     freezer.move_to("2026-01-10T10:00:00+00:00")
@@ -377,6 +379,7 @@ async def test_move_car_cancels_or_replaces_pending_wait(hass, freezer, change):
 
 
 @pytest.mark.asyncio
+@pytest.mark.timeout(15)
 @pytest.mark.parametrize(
     ("active", "sent", "deadline_seconds", "expected"),
     [
@@ -429,6 +432,7 @@ async def test_move_car_recovers_restored_helpers_without_timer_event(
 
 
 @pytest.mark.asyncio
+@pytest.mark.timeout(15)
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
@@ -458,6 +462,7 @@ async def test_move_car_surfaces_invalid_inputs(hass, freezer, overrides, messag
 
 
 @pytest.mark.asyncio
+@pytest.mark.timeout(15)
 @pytest.mark.parametrize("invalid", ["blank_station", "time_only", "unavailable"])
 async def test_move_car_invalidated_inputs_cancel_old_wait(hass, freezer, invalid):
     freezer.move_to("2026-01-10T10:00:00+00:00")
@@ -486,6 +491,7 @@ async def test_move_car_invalidated_inputs_cancel_old_wait(hass, freezer, invali
 
 
 @pytest.mark.asyncio
+@pytest.mark.timeout(15)
 async def test_move_car_failed_action_requires_explicit_retry(hass, freezer):
     freezer.move_to("2026-01-10T10:00:00+00:00")
     reminders, errors = await _setup_move_car(
