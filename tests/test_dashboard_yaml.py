@@ -7,7 +7,7 @@ import pytest
 import yaml
 from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
 from homeassistant.components.blueprint import Blueprint, BlueprintInputs
-from homeassistant.core import State
+from homeassistant.core import CoreState, State
 from homeassistant.helpers.template import Template
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -214,6 +214,7 @@ def test_coverage_aware_availability_history_example(hass):
 
 
 async def _setup_move_car(hass, input_overrides=None):
+    hass.set_state(CoreState.not_running)
     guide = GUIDE_PATH.read_text(encoding="utf-8")
     config = _yaml_block_containing(guide, "name: CurbCharge stop active")
     automation = config["automation"][0]
