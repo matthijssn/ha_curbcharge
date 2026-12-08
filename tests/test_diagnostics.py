@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.curbcharge.const import (
     CONF_API_TOKEN,
     CONF_ENTRY_NAME,
+    CONF_EV_ESTIMATES,
     CONF_FAVOURITES,
     CONF_LOCATION_ENTITY,
     CONF_LOCATION_SOURCE,
@@ -123,6 +124,11 @@ async def test_diagnostics_redact_coordinates_and_addresses(
         },
         options={
             CONF_API_TOKEN: "options-secret-token",
+            CONF_EV_ESTIMATES: {
+                "departure_entity": "input_datetime.private_schedule",
+                "departure_buffer_minutes": 17,
+                "departure_favourite_ids": ["private-opted-in-favorite"],
+            },
             CONF_ENTRY_NAME: "Private entry name in options",
             "provider_credentials": {
                 CONF_API_TOKEN: "nested-options-secret-token",
@@ -139,6 +145,9 @@ async def test_diagnostics_redact_coordinates_and_addresses(
 
     assert "52.123456" not in serialized
     assert "5.654321" not in serialized
+    assert "private_schedule" not in serialized
+    assert "private-opted-in-favorite" not in serialized
+    assert diagnostics["options"][CONF_EV_ESTIMATES] == "**REDACTED**"
     assert "Teststraat 1" not in serialized
     assert "google.com/maps/dir" not in serialized
     assert "maps.apple.com/directions" not in serialized

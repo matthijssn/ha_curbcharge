@@ -1,0 +1,81 @@
+blueprint:
+  name: Notify when a CurbCharge departure goal needs attention
+  description: >
+    Run your chosen action when it is time to leave for charging, there is
+    insufficient time, or no opted-in favorite currently reports suitable
+    availability. Reports are not predictions or reservations. No reminder is
+    sent when the target charge is already met or inputs are unknown.
+    Create a dedicated Text helper with a maximum length of 255 and no initial
+    value; it remembers attempted reminders across restarts. Use one helper per
+    automation and do not edit it except to clear the reminder history.
+  domain: automation
+  source_url: https://github.com/matthijssn/ha_curbcharge/blob/main/blueprints/automation/curbcharge/notify_when_departure_goal_needs_attention.yaml
+  input:
+    departure_goal_entity:
+      name: Departure goal
+      description: Select the CurbCharge Departure goal sensor for one entry.
+      selector:
+        entity:
+          filter:
+            - integration: curbcharge
+              domain: sensor
+    reminder_memory:
+      name: Reminder history helper
+      description: Dedicated Text helper (maximum length 255, no initial value).
+      selector:
+        entity:
+          domain: input_text
+    notification_action:
+      name: Notification action
+      description: >
+        Choose what Home Assistant should do. The action can use goal_status,
+        reason, departure, latest_leave, available_favorites, and target_soc.
+        available_favorites is a list of station_id/station_name dictionaries;
+        an empty list means no opted-in favorite currently reports suitable
+        availability. Always describe availability as a current report, not a
+        reservation.
+      selector:
+        action: {}
+
+variables:
+  reminder_memory: !input reminder_memory
+
+trigger:
+  - platform: state
+    entity_id: !input departure_goal_entity
+
+condition:
+  - condition: template
+    value_template: >-
+      {% set goal = trigger.to_state %}
+      {% set memory = states(reminder_memory) %}
+      {% set record = memory | from_json(none) if memory else {} %}
+      {{ goal is not none
+         and goal.state in ['urgent', 'not_achievable']
+         and goal.attributes.get('departure') is not none
+         and goal.attributes.get('reason') in
+             ['leave_soon', 'insufficient_time', 'no_suitable_available_favorite']
+         and record is mapping
+         and (record.get('departure') != goal.attributes.departure
+              or goal.attributes.reason not in record.get('reasons', [])) }}
+
+action:
+  - variables:
+      goal_status: "{{ trigger.to_state.state }}"
+      reason: "{{ trigger.to_state.attributes.reason }}"
+      departure: "{{ trigger.to_state.attributes.departure }}"
+      latest_leave: "{{ trigger.to_state.attributes.latest_leave }}"
+      available_favorites: "{{ trigger.to_state.attributes.available_favorites }}"
+      target_soc: "{{ trigger.to_state.attributes.target_soc }}"
+  - action: input_text.set_value
+    target:
+      entity_id: !input reminder_memory
+    data:
+      value: >-
+        {% set record = states(reminder_memory) | from_json({}) %}
+        {% set reasons = record.get('reasons', [])
+           if record.get('departure') == departure else [] %}
+        {{ dict(departure=departure, reasons=reasons + [reason]) | to_json }}
+  - sequence: !input notification_action
+
+mode: single

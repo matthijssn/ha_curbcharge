@@ -256,7 +256,10 @@
           "power_entity": "Sensor voor laadvermogen van het voertuig (kW)",
           "power_attribute": "Attribuut voor laadvermogen (optioneel)",
           "target_soc": "Doellaadniveau (%)",
-          "assumed_power_kw": "Aangenomen laadvermogen van het voertuig (kW)"
+          "assumed_power_kw": "Aangenomen laadvermogen van het voertuig (kW)",
+          "departure_entity": "Vertrekmoment-entiteit (optioneel)",
+          "departure_buffer_minutes": "Reis- en loopbuffer (minuten)",
+          "departure_favourite_ids": "Favorieten voor het vertrekdoel"
         },
         "data_description": {
           "soc_entity": "Vereist samen met bruikbare accucapaciteit. De sensorstatus moet % rapporteren; een gekozen attribuut wordt als percentage geïnterpreteerd.",
@@ -266,7 +269,10 @@
           "power_entity": "Optioneel en alleen gebruikt voor de duur. De sensorstatus moet kW rapporteren; een gekozen attribuut wordt als kW geïnterpreteerd. Ongeldige of niet-beschikbare waarden vallen niet terug.",
           "power_attribute": "Lees een numeriek attribuut in plaats van de sensorstatus; de waarde wordt zonder conversie als kW geïnterpreteerd.",
           "target_soc": "Kies een doel tussen 0 en 100%. Standaard 100%. Een doel onder het huidige laadniveau betekent dat geen energie nodig is.",
-          "assumed_power_kw": "Optioneel alternatief voor een vermogenssensor voor de duur. Voer een eindige, positieve waarde in kW in; stel niet beide bronnen in."
+          "assumed_power_kw": "Optioneel alternatief voor een vermogenssensor voor de duur. Voer een eindige, positieve waarde in kW in; stel niet beide bronnen in.",
+          "departure_entity": "Optionele tijdstempelsensor, datetime-entiteit of input_datetime met een tijd. Een helper met alleen een tijd gebruikt het volgende lokale tijdstip. Wis om vertrekdoelen uit te schakelen.",
+          "departure_buffer_minutes": "Tijd voor reizen en lopen, afgetrokken van de uiterste laadstart. Moet niet-negatief zijn; de laadduur gebruikt uitsluitend het voertuigvermogen.",
+          "departure_favourite_ids": "Kies alleen opgeslagen favorieten. Het doel gebruikt je ingestelde doellading en vervangt nooit een favoriet door een andere lader. Sla favorieten eerst op bij Algemene instellingen."
         }
       },
       "personalization": {
@@ -302,8 +308,8 @@
       }
     },
     "error": {
-      "invalid_ev_estimate_settings": "Gebruik de sensoren voor acculaadniveau en capaciteit samen, kies een vermogenssensor of een positieve aangenomen waarde (niet beide) en stel een doel tussen 0 en 100% in.",
-      "invalid_saved_ev_estimate_settings": "De opgeslagen EV-schattingen zijn ongeldig. Controleer de sensoren, attributen en het doel en sla ze opnieuw op.",
+      "invalid_ev_estimate_settings": "Gebruik de sensoren voor acculaadniveau en capaciteit samen, kies een vermogenssensor of een positieve aangenomen waarde (niet beide) en stel een doel tussen 0 en 100% in. Vertrekdoelen vereisen ook een tijdentiteit, opgeslagen favorieten en een niet-negatieve reisbuffer.",
+      "invalid_saved_ev_estimate_settings": "De opgeslagen EV-schattingen zijn ongeldig. Controleer de sensoren, attributen en het doel en sla ze opnieuw op. Vertrekdoelen vereisen ook een tijdentiteit, opgeslagen favorieten en een niet-negatieve reisbuffer.",
       "invalid_discovery_filters": "Voer geldige filters in. Het minimumvermogen moet een eindig positief getal zijn.",
       "invalid_favourites": "Een of meer geselecteerde favorieten zijn niet meer beschikbaar. Vernieuw de opties en probeer het opnieuw.",
       "invalid_personalization_profile": "Voer een geldig profiel in. Vermogen en prijs moeten eindig en niet-negatief zijn, een maximumprijs vereist een valutacode van drie letters, operatorreferenties vereisen een ondersteund providerprefix en een beheerder kan niet tegelijk voorkeur en uitsluiting zijn.",
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Laadstations met vergelijkbare prijzen in de buurt"
+      },
+      "departure_goal": {
+        "name": "Vertrekdoel",
+        "state": {
+          "target_met": "Doel bereikt",
+          "on_track": "Op schema",
+          "urgent": "Vertrek binnenkort",
+          "not_achievable": "Niet haalbaar volgens actuele meldingen"
+        }
       }
     }
   }

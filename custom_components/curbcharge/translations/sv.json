@@ -256,7 +256,10 @@
           "power_entity": "Sensor för fordonets laddeffekt (valfritt)",
           "power_attribute": "Attribut för laddeffekt (valfritt)",
           "target_soc": "Målnivå för laddning (%)",
-          "assumed_power_kw": "Antagen laddeffekt för fordonet (kW)"
+          "assumed_power_kw": "Antagen laddeffekt för fordonet (kW)",
+          "departure_entity": "Entitet för avresetid (valfritt)",
+          "departure_buffer_minutes": "Res- och gångmarginal (minuter)",
+          "departure_favourite_ids": "Favoriter för avresemålet"
         },
         "data_description": {
           "soc_entity": "Krävs tillsammans med användbar batterikapacitet. Sensorvärdet måste vara i %; ett valt attribut tolkas som procent.",
@@ -266,7 +269,10 @@
           "power_entity": "Valfri och används bara för varaktighet. Sensorvärdet måste vara i kW; ett valt attribut tolkas som kW. Ogiltiga eller otillgängliga värden ger ingen reservlösning.",
           "power_attribute": "Läs ett numeriskt attribut i stället för sensorvärdet; värdet tolkas i kW utan konvertering.",
           "target_soc": "Välj ett mål mellan 0 och 100 %. Standardvärdet är 100 %. Ett mål under aktuell laddningsnivå innebär att ingen energi behövs.",
-          "assumed_power_kw": "Valfritt alternativ till effektsensorn för varaktighet. Ange ett ändligt positivt värde i kW; ange inte båda effektkällorna."
+          "assumed_power_kw": "Valfritt alternativ till effektsensorn för varaktighet. Ange ett ändligt positivt värde i kW; ange inte båda effektkällorna.",
+          "departure_entity": "Valfri tidsstämpelsensor, datetime-entitet eller input_datetime med klockslag. Enbart klockslag använder nästa lokala förekomst. Töm för att inaktivera.",
+          "departure_buffer_minutes": "Tid för resa och gång som dras av från senaste laddstart. Får inte vara negativ; laddtiden använder endast bilens laddeffekt.",
+          "departure_favourite_ids": "Välj sparade favoriter. Målet använder önskad laddnivå och ersätter aldrig en favorit med en annan laddare. Spara favoriter under allmänna inställningar först."
         }
       },
       "personalization": {
@@ -302,8 +308,8 @@
       }
     },
     "error": {
-      "invalid_ev_estimate_settings": "Ange sensorer för laddningsnivå och kapacitet tillsammans, välj en effektsensor eller en positiv antagen effekt (inte båda) och ange ett mål mellan 0 och 100 %.",
-      "invalid_saved_ev_estimate_settings": "De sparade inställningarna för EV-uppskattning är ogiltiga. Kontrollera sensorer, attribut och mål och spara igen.",
+      "invalid_ev_estimate_settings": "Ange sensorer för laddningsnivå och kapacitet tillsammans, välj en effektsensor eller en positiv antagen effekt (inte båda) och ange ett mål mellan 0 och 100 %. Avresemål kräver även en tidsentitet, sparade favoriter och en icke-negativ resemarginal.",
+      "invalid_saved_ev_estimate_settings": "De sparade inställningarna för EV-uppskattning är ogiltiga. Kontrollera sensorer, attribut och mål och spara igen. Avresemål kräver även en tidsentitet, sparade favoriter och en icke-negativ resemarginal.",
       "invalid_discovery_filters": "Ange giltiga filter. Lägsta effekt måste vara ett ändligt, positivt tal.",
       "invalid_favourites": "En eller flera valda favoriter är inte längre tillgängliga. Uppdatera inställningarna och försök igen.",
       "invalid_personalization_profile": "Ange en giltig profil. Effekt och pris måste vara ändliga och icke-negativa. Ett högsta pris kräver en valutakod med tre bokstäver, operatörsreferenser kräver ett leverantörsprefix som stöds och en operatör kan inte vara både föredragen och utesluten.",
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Laddstationer med jämförbara priser i närheten"
+      },
+      "departure_goal": {
+        "name": "Avresemål",
+        "state": {
+          "target_met": "Målet uppnått",
+          "on_track": "Enligt plan",
+          "urgent": "Åk snart",
+          "not_achievable": "Inte möjligt enligt aktuella uppgifter"
+        }
       }
     }
   }

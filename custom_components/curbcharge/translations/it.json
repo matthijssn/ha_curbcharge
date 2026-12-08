@@ -256,7 +256,10 @@
           "power_entity": "Sensore della potenza di ricarica del veicolo (facoltativo)",
           "power_attribute": "Attributo della potenza di ricarica (facoltativo)",
           "target_soc": "Livello di carica obiettivo (%)",
-          "assumed_power_kw": "Potenza di ricarica ipotizzata del veicolo (kW)"
+          "assumed_power_kw": "Potenza di ricarica ipotizzata del veicolo (kW)",
+          "departure_entity": "Entità dell'orario di partenza (facoltativa)",
+          "departure_buffer_minutes": "Margine di viaggio e cammino (minuti)",
+          "departure_favourite_ids": "Preferiti per l'obiettivo di partenza"
         },
         "data_description": {
           "soc_entity": "Richiesto insieme alla capacità utilizzabile. Lo stato del sensore deve essere in %; un attributo selezionato viene interpretato come percentuale.",
@@ -266,7 +269,10 @@
           "power_entity": "Facoltativo e usato solo per la durata. Lo stato del sensore deve essere in kW; un attributo selezionato viene interpretato in kW. I valori non validi o non disponibili non usano un ripiego.",
           "power_attribute": "Legge un attributo numerico invece dello stato del sensore; il valore viene interpretato in kW senza conversione.",
           "target_soc": "Scegli un obiettivo da 0 a 100%. Il valore predefinito è 100%. Un obiettivo inferiore al livello attuale significa che non serve energia.",
-          "assumed_power_kw": "Alternativa facoltativa al sensore di potenza per la durata. Inserisci un valore finito e positivo in kW; non impostare entrambe le fonti."
+          "assumed_power_kw": "Alternativa facoltativa al sensore di potenza per la durata. Inserisci un valore finito e positivo in kW; non impostare entrambe le fonti.",
+          "departure_entity": "Sensore timestamp, entità datetime o input_datetime con orario, facoltativo. Un solo orario indica la prossima occorrenza locale. Svuotare per disattivare.",
+          "departure_buffer_minutes": "Tempo di viaggio e cammino sottratto all'ultimo inizio di ricarica utile. Non può essere negativo; la durata usa solo la potenza del veicolo.",
+          "departure_favourite_ids": "Scegliere preferiti salvati. L'obiettivo riutilizza il livello di carica desiderato e non sostituisce un preferito con un'altra colonnina. Salvare prima i preferiti nelle impostazioni generali."
         }
       },
       "personalization": {
@@ -302,8 +308,8 @@
       }
     },
     "error": {
-      "invalid_ev_estimate_settings": "Imposta insieme i sensori del livello di carica e della capacità, scegli un sensore di potenza oppure una potenza ipotizzata positiva (non entrambi) e definisci un obiettivo da 0 a 100%.",
-      "invalid_saved_ev_estimate_settings": "Le impostazioni EV salvate non sono valide. Controlla sensori, attributi e obiettivo, quindi salvale di nuovo.",
+      "invalid_ev_estimate_settings": "Imposta insieme i sensori del livello di carica e della capacità, scegli un sensore di potenza oppure una potenza ipotizzata positiva (non entrambi) e definisci un obiettivo da 0 a 100%. L'obiettivo di partenza richiede anche un'entità oraria, preferiti salvati e un margine di viaggio non negativo.",
+      "invalid_saved_ev_estimate_settings": "Le impostazioni EV salvate non sono valide. Controlla sensori, attributi e obiettivo, quindi salvale di nuovo. L'obiettivo di partenza richiede anche un'entità oraria, preferiti salvati e un margine di viaggio non negativo.",
       "invalid_discovery_filters": "Inserisci filtri di ricerca validi. La potenza minima deve essere un numero positivo finito.",
       "invalid_favourites": "Uno o più preferiti selezionati non sono più disponibili. Aggiorna le opzioni e riprova.",
       "invalid_personalization_profile": "Inserisci un profilo valido. Potenza e prezzo devono essere finiti e non negativi, un prezzo massimo richiede una valuta di tre lettere, i riferimenti agli operatori richiedono un prefisso di fornitore supportato e un operatore non può essere sia preferito sia escluso.",
@@ -560,6 +566,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Stazioni con prezzi confrontabili nelle vicinanze"
+      },
+      "departure_goal": {
+        "name": "Obiettivo di partenza",
+        "state": {
+          "target_met": "Obiettivo raggiunto",
+          "on_track": "In tempo",
+          "urgent": "Partire a breve",
+          "not_achievable": "Non raggiungibile secondo i dati attuali"
+        }
       }
     }
   }

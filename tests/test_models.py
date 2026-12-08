@@ -126,6 +126,51 @@ def test_ev_estimate_settings_reject_non_mapping():
         EVEstimateSettings.from_config("not-a-mapping")
 
 
+def test_departure_settings_accept_legacy_options_and_round_trip():
+    legacy = EVEstimateSettings().as_config()
+    for key in (
+        "departure_entity",
+        "departure_buffer_minutes",
+        "departure_favourite_ids",
+    ):
+        del legacy[key]
+    assert EVEstimateSettings.from_config(legacy).departure_entity is None
+    settings = EVEstimateSettings(
+        departure_entity="input_datetime.next_trip",
+        departure_buffer_minutes=15.5,
+        departure_favourite_ids=("favorite-1", "favorite-2"),
+    )
+    assert EVEstimateSettings.from_config(settings.as_config()) == settings
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"departure_entity": 1},
+        {"departure_entity": "invalid entity"},
+        {"departure_entity": "number.deadline"},
+        {"departure_entity": "sensor.deadline", "departure_favourite_ids": []},
+        {"departure_buffer_minutes": True},
+        {"departure_buffer_minutes": "15"},
+        {"departure_buffer_minutes": -1},
+        {"departure_buffer_minutes": float("nan")},
+        {"departure_buffer_minutes": 10**400},
+        {"departure_favourite_ids": "favorite-1"},
+        {"departure_favourite_ids": [1]},
+        {"departure_favourite_ids": [" "]},
+        {"departure_favourite_ids": ["favorite-1", "favorite-1"]},
+    ],
+)
+def test_departure_settings_reject_invalid_inputs(overrides):
+    config = EVEstimateSettings(
+        departure_entity="datetime.next_trip",
+        departure_favourite_ids=("favorite-1",),
+    ).as_config()
+    config.update(overrides)
+    with pytest.raises(ValueError):
+        EVEstimateSettings.from_config(config)
+
+
 @pytest.mark.parametrize(
     "overrides",
     [

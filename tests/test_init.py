@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from dataclasses import replace
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +15,10 @@ from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 import custom_components.curbcharge as curbcharge
 import custom_components.curbcharge.config_flow as config_flow
@@ -2292,6 +2296,81 @@ async def test_ev_estimates_update_when_vehicle_sensor_changes(
     assert hass.states.get(cost_entity_id).state == "6.7"
     assert hass.states.get(duration_entity_id).state == "1.2"
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.freeze_time("2026-12-01T08:00:00+00:00")
+async def test_departure_goal_updates_on_inputs_availability_and_time(
+    hass, monkeypatch, sample_stations, freezer
+):
+    station = replace(sample_stations[0], is_open=True)
+    favorite = FavouriteStationReference.from_station(station)
+    settings = EVEstimateSettings(
+        soc_entity="sensor.ev_soc",
+        capacity_entity="sensor.ev_capacity",
+        assumed_power_kw=6,
+        target_soc=80,
+        departure_entity="sensor.departure",
+        departure_buffer_minutes=15,
+        departure_favourite_ids=(station.provider_id,),
+    )
+    hass.states.async_set("sensor.ev_soc", "50", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.ev_capacity", "60", {"unit_of_measurement": "kWh"})
+    hass.states.async_set(
+        "sensor.departure", "2026-12-01T13:00:00Z", {"device_class": "timestamp"}
+    )
+    provider = FakeProvider([(station,)])
+    monkeypatch.setattr(curbcharge, "create_provider", lambda *_args: provider)
+    entry = _entry(
+        options={
+            CONF_EV_ESTIMATES: settings.as_config(),
+            CONF_FAVOURITES: [favorite.as_config()],
+            CONF_SCAN_INTERVAL: 1440,
+        }
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_departure_goal"
+    )
+    assert entity_id is not None
+    assert hass.states.get(entity_id).state == "on_track"
+    for hour, minute, expected in [(9, 15, "urgent"), (9, 45, "not_achievable")]:
+        now = datetime(2026, 12, 1, hour, minute, tzinfo=UTC)
+        freezer.move_to(now)
+        async_fire_time_changed(hass, now)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id).state == expected
+    hass.states.async_set(
+        "sensor.departure", "2026-12-01T14:00:00Z", {"device_class": "timestamp"}
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "on_track"
+    for soc, expected in [
+        ("80", "target_met"),
+        ("unavailable", "unknown"),
+        ("50", "on_track"),
+    ]:
+        hass.states.async_set("sensor.ev_soc", soc, {"unit_of_measurement": "%"})
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id).state == expected
+    coordinator = entry.runtime_data
+    coordinator.async_set_updated_data(
+        {station.provider_id: replace(station, is_stale=True)}
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "not_achievable"
+    coordinator.async_set_updated_data({station.provider_id: station})
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "on_track"
+    assert len(provider.station_calls) == 1
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert hass.states.get(entity_id) is None
+    now = datetime(2026, 12, 1, 15, tzinfo=UTC)
+    freezer.move_to(now)
+    async_fire_time_changed(hass, now)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id) is None
+    assert len(provider.station_calls) == 1
 
 
 @pytest.mark.asyncio

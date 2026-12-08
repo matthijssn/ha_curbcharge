@@ -1,5 +1,6 @@
 """Tests for the CurbCharge availability notification Blueprint."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -9,7 +10,9 @@ from homeassistant.components.automation.config import (
     PLATFORM_SCHEMA,
 )
 from homeassistant.components.blueprint import Blueprint, BlueprintInputs
+from homeassistant.helpers.script import Script
 from homeassistant.helpers.template import Template
+from homeassistant.setup import async_setup_component
 from homeassistant.util import yaml as yaml_util
 
 BLUEPRINT_PATH = (
@@ -27,6 +30,9 @@ FAVORITE_DATA_BLUEPRINT_PATH = BLUEPRINT_PATH.with_name(
 )
 FAVORITE_TARIFF_BLUEPRINT_PATH = BLUEPRINT_PATH.with_name(
     "notify_when_favorite_tariff_crosses_threshold.yaml"
+)
+DEPARTURE_BLUEPRINT_PATH = BLUEPRINT_PATH.with_name(
+    "notify_when_departure_goal_needs_attention.yaml"
 )
 
 
@@ -61,6 +67,8 @@ def _automation_config(
         "favorite_status_entities": ["sensor.favorite_status"],
         "price_threshold": 0.35,
         "currency": "EUR",
+        "departure_goal_entity": "sensor.departure_goal",
+        "reminder_memory": "input_text.departure_history",
     }
     inputs.update(
         {key: value for key, value in defaults.items() if key in blueprint.inputs}
@@ -80,6 +88,90 @@ def _automation_config(
 
 def _state(state: str, attributes: dict[str, object] | None = None):
     return {"state": state, "attributes": attributes or {}}
+
+
+async def test_departure_blueprint_remembers_each_condition_per_departure(hass):
+    assert await async_setup_component(
+        hass, "input_text", {"input_text": {"departure_history": {"max": 255}}}
+    )
+    notifications = []
+
+    async def notify(call):
+        notifications.append(call.data)
+
+    hass.services.async_register("notify", "departure_test", notify)
+    automation = _automation_config(
+        _blueprint(DEPARTURE_BLUEPRINT_PATH),
+        {
+            "notification_action": [
+                {
+                    "action": "notify.departure_test",
+                    "data": {
+                        "reason": "{{ reason }}",
+                        "favorites": "{{ available_favorites }}",
+                    },
+                }
+            ]
+        },
+    )
+    script = Script(hass, automation["actions"], "Departure reminder", "automation")
+    departure = "2026-12-01T13:00:00+00:00"
+    favorites = [{"station_id": "favorite-1", "station_name": "Example charger"}]
+
+    def variables(state, reason, deadline=departure):
+        return {
+            "reminder_memory": "input_text.departure_history",
+            "trigger": {
+                "to_state": _state(
+                    state,
+                    {
+                        "reason": reason,
+                        "departure": deadline,
+                        "available_favorites": favorites,
+                        "latest_leave": "2026-12-01T09:45:00+00:00",
+                        "target_soc": 80,
+                    },
+                )
+            },
+        }
+
+    for state, reason in [
+        ("urgent", "leave_soon"),
+        ("not_achievable", "no_suitable_available_favorite"),
+        ("not_achievable", "insufficient_time"),
+    ]:
+        context = variables(state, reason)
+        assert _render_condition(hass, automation, context)
+        await script.async_run(context)
+        await hass.async_block_till_done()
+        assert not _render_condition(hass, automation, context)
+    assert len(notifications) == 3
+    assert notifications[0]["favorites"] == favorites
+    record = json.loads(hass.states.get("input_text.departure_history").state)
+    assert record["departure"] == departure
+    assert len(record["reasons"]) == 3
+    assert len(hass.states.get("input_text.departure_history").state) <= 255
+
+    # A reloaded automation reads the persisted helper, not in-memory history.
+    reloaded = _automation_config(_blueprint(DEPARTURE_BLUEPRINT_PATH))
+    assert not _render_condition(hass, reloaded, variables("urgent", "leave_soon"))
+    for state in ["target_met", "on_track", "unknown", "unavailable"]:
+        assert not _render_condition(hass, automation, variables(state, "leave_soon"))
+    assert not _render_condition(
+        hass, automation, variables("urgent", "leave_soon", None)
+    )
+    assert _render_condition(
+        hass,
+        automation,
+        variables("urgent", "leave_soon", "2026-12-02T13:00:00+00:00"),
+    )
+    for invalid_memory in ["unavailable", "not-json"]:
+        hass.states.async_set("input_text.departure_history", invalid_memory)
+        assert not _render_condition(
+            hass,
+            automation,
+            variables("urgent", "leave_soon", "2026-12-02T13:00:00+00:00"),
+        )
 
 
 def _condition_template(automation: dict) -> str:
