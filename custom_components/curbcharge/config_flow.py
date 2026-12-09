@@ -314,7 +314,7 @@ def _discovery_filter_fields(
         else _validate_minimum_power_kw
     )
     return {
-        vol.Required(
+        vol.Optional(
             CONF_CONNECTOR_TYPES,
             default=[
                 selector_value_by_code[connector_type]
@@ -424,7 +424,7 @@ def options_schema(
             CONF_NOTIFY_ON_ERROR,
             default=defaults.get(CONF_NOTIFY_ON_ERROR, DEFAULT_NOTIFY_ON_ERROR),
         ): selector.BooleanSelector(),
-        vol.Required(
+        vol.Optional(
             CONF_FAVOURITES,
             default=[favourite.provider_id for favourite in favourites],
         ): selector.SelectSelector(
@@ -465,7 +465,7 @@ def personalization_schema(profile: PersonalizationProfile) -> FlowSchema:
             vol.Required(
                 CONF_PERSONALIZATION_ENABLED, default=profile.enabled
             ): selector.BooleanSelector(),
-            vol.Required(
+            vol.Optional(
                 CONF_CONNECTOR_TYPE_IDS,
                 default=[
                     connector.value.lower() for connector in profile.connector_type_ids
@@ -491,29 +491,38 @@ def personalization_schema(profile: PersonalizationProfile) -> FlowSchema:
                     )
                 ),
             ),
-            vol.Required(
+            # Cleared optional text is omitted on submit, and a default would refill
+            # it (a None default also fails text validation); suggest values instead.
+            vol.Optional(
                 CONF_PREFERRED_OPERATORS,
-                default="\n".join(
-                    reference.as_input() for reference in profile.preferred_operators
-                ),
+                description={
+                    "suggested_value": "\n".join(
+                        reference.as_input()
+                        for reference in profile.preferred_operators
+                    )
+                },
             ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
-            vol.Required(
+            vol.Optional(
                 CONF_EXCLUDED_OPERATORS,
-                default="\n".join(
-                    reference.as_input() for reference in profile.excluded_operators
-                ),
+                description={
+                    "suggested_value": "\n".join(
+                        reference.as_input() for reference in profile.excluded_operators
+                    )
+                },
             ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
             vol.Optional(
                 CONF_MAXIMUM_PRICE,
-                default=(
-                    str(profile.maximum_price)
-                    if profile.maximum_price is not None
-                    else None
-                ),
+                description={
+                    "suggested_value": (
+                        str(profile.maximum_price)
+                        if profile.maximum_price is not None
+                        else None
+                    )
+                },
             ): selector.TextSelector(),
             vol.Optional(
                 CONF_MAXIMUM_PRICE_CURRENCY,
-                default=profile.maximum_price_currency,
+                description={"suggested_value": profile.maximum_price_currency},
             ): selector.TextSelector(),
             vol.Required(
                 CONF_RANKING_PRESET, default=profile.ranking_preset.value
@@ -690,7 +699,7 @@ def stop_costs_schema(
     """Select favorites and the common connected-idle assumption."""
     return vol.Schema(
         {
-            vol.Required(
+            vol.Optional(
                 "favourite_ids", default=list(settings.favourite_ids)
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=favourites, multiple=True)

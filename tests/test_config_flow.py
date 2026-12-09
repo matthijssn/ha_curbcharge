@@ -293,6 +293,23 @@ def test_stop_cost_forms_serialize_with_probatio():
         assert to_field_list(form, custom_serializer=cv.custom_serializer)
 
 
+def test_optional_by_design_fields_are_not_marked_required():
+    options = config_flow.options_schema({})
+    personalization = config_flow.personalization_schema(PersonalizationProfile())
+    for form, key in (
+        (config_flow.station_options_schema(), CONF_ENTRY_NAME),
+        (options, CONF_ENTRY_NAME),
+        (options, CONF_FAVOURITES),
+        (options, CONF_CONNECTOR_TYPES),
+        (personalization, CONF_CONNECTOR_TYPE_IDS),
+        (personalization, CONF_PREFERRED_OPERATORS),
+        (personalization, CONF_EXCLUDED_OPERATORS),
+        (config_flow.stop_costs_schema(StopCostSettings(), []), "favourite_ids"),
+    ):
+        marker = next(marker for marker in form.schema if marker == key)
+        assert isinstance(marker, flow_schema.Optional), key
+
+
 def test_probatio_filter_schema_uses_serializable_range(monkeypatch):
     voluptuous = import_module("voluptuous")
     probatio = SimpleNamespace(
@@ -386,8 +403,8 @@ async def _open_options_step(hass, entry, step_id: str):
     )
 
 
-def _assert_optional_entry_name(data_schema, suggested_value: str) -> None:
-    marker = next(key for key in data_schema.schema if key == CONF_ENTRY_NAME)
+def _assert_suggested_optional(data_schema, key: str, suggested_value: str) -> None:
+    marker = next(marker for marker in data_schema.schema if marker == key)
     assert isinstance(marker, flow_schema.Optional)
     assert marker.description == {"suggested_value": suggested_value}
 
@@ -1033,7 +1050,7 @@ async def test_finland_config_flow_reshows_station_options_on_validation_failure
         )[CONF_PROVIDER]
         == PROVIDER_DIGITRAFFIC_AFIR_FI
     )
-    _assert_optional_entry_name(result["data_schema"], "Work chargers")
+    _assert_suggested_optional(result["data_schema"], CONF_ENTRY_NAME, "Work chargers")
 
     provider.validation_error = None
     result = await hass.config_entries.flow.async_configure(
@@ -2050,6 +2067,43 @@ async def test_options_flow_saves_versioned_personalization_profile(hass):
 
 
 @pytest.mark.asyncio
+async def test_options_flow_clears_optional_personalization_text(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id="clear-personalization", data=_station_options()
+    )
+    entry.add_to_hass(hass)
+    result = await _open_options_step(hass, entry, "personalization")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_PREFERRED_OPERATORS: "ndw_dot_nl:NLX",
+            CONF_EXCLUDED_OPERATORS: "ndw_dot_nl:OTHER",
+            CONF_MAXIMUM_PRICE: "0.30",
+            CONF_MAXIMUM_PRICE_CURRENCY: "EUR",
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    result = await _open_options_step(hass, entry, "personalization")
+    for key, value in (
+        (CONF_PREFERRED_OPERATORS, "ndw_dot_nl:NLX"),
+        (CONF_EXCLUDED_OPERATORS, "ndw_dot_nl:OTHER"),
+        (CONF_MAXIMUM_PRICE, "0.30"),
+        (CONF_MAXIMUM_PRICE_CURRENCY, "EUR"),
+    ):
+        _assert_suggested_optional(result["data_schema"], key, value)
+
+    # The frontend omits cleared optional text fields from the submission.
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    profile = PersonalizationProfile.from_config(entry.options[CONF_PERSONALIZATION])
+    assert profile.preferred_operators == ()
+    assert profile.excluded_operators == ()
+    assert profile.maximum_price is None
+    assert profile.maximum_price_currency is None
+
+
+@pytest.mark.asyncio
 async def test_options_flow_saves_ev_estimate_settings(hass):
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -2541,7 +2595,7 @@ async def test_options_flow_clears_custom_entry_name(hass):
     )
     entry.add_to_hass(hass)
     result = await _open_options_step(hass, entry, "general")
-    _assert_optional_entry_name(result["data_schema"], "Work chargers")
+    _assert_suggested_optional(result["data_schema"], CONF_ENTRY_NAME, "Work chargers")
     # The frontend omits a cleared optional text field from the submission.
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
