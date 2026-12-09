@@ -2170,13 +2170,13 @@ async def test_stop_cost_options_round_trip_and_clear(hass, sample_stations):
         {"extra_stay_minutes": -1},
     ],
 )
-async def test_stop_cost_options_reject_invalid_selection(hass, user_input):
+async def test_stop_cost_step_rejects_invalid_selection(hass, user_input):
+    """Exercise raw-input validation before HA's selector validation."""
     entry = MockConfigEntry(domain=DOMAIN, data=_station_options())
     entry.add_to_hass(hass)
     result = await _open_options_step(hass, entry, "stop_costs")
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], user_input
-    )
+    flow = hass.config_entries.options._progress[result["flow_id"]]
+    result = await flow.async_step_stop_costs(user_input)
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_stop_cost_settings"}
     assert CONF_STOP_COSTS not in entry.options
@@ -2192,9 +2192,10 @@ async def test_stop_cost_options_reject_invalid_selection(hass, user_input):
         {"clear_overrides": "yes"},
     ],
 )
-async def test_stop_cost_options_reject_invalid_override(
+async def test_stop_cost_step_rejects_invalid_override(
     hass, sample_stations, overrides
 ):
+    """Exercise raw rules without the BooleanSelector coercing strings."""
     favorite = FavouriteStationReference.from_station(sample_stations[0])
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -2210,9 +2211,8 @@ async def test_stop_cost_options_reject_invalid_override(
             "edit_favourite": favorite.provider_id,
         },
     )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], overrides
-    )
+    flow = hass.config_entries.options._progress[result["flow_id"]]
+    result = await flow.async_step_stop_cost_override(overrides)
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_stop_cost_override"}
     assert CONF_STOP_COSTS not in entry.options
