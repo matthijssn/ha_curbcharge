@@ -27,6 +27,7 @@ from custom_components.curbcharge.const import (
     CONF_EV_ASSUMED_POWER_KW,
     CONF_EV_CAPACITY_ATTRIBUTE,
     CONF_EV_CAPACITY_ENTITY,
+    CONF_EV_DEPARTURE_ENTITY,
     CONF_EV_ESTIMATES,
     CONF_EV_POWER_ATTRIBUTE,
     CONF_EV_POWER_ENTITY,
@@ -277,9 +278,9 @@ def test_ev_estimates_schema_defaults_to_unconfigured():
     values = config_flow.ev_estimates_schema(EVEstimateSettings())({})
 
     assert values[CONF_EV_TARGET_SOC] == 100
-    assert values[CONF_EV_SOC_ENTITY] is None
-    assert values[CONF_EV_CAPACITY_ENTITY] is None
-    assert values[CONF_EV_POWER_ENTITY] is None
+    assert values.keys().isdisjoint(
+        {CONF_EV_SOC_ENTITY, CONF_EV_CAPACITY_ENTITY, CONF_EV_POWER_ENTITY}
+    )
 
 
 def test_stop_cost_forms_serialize_with_probatio():
@@ -308,6 +309,55 @@ def test_optional_by_design_fields_are_not_marked_required():
     ):
         marker = next(marker for marker in form.schema if marker == key)
         assert isinstance(marker, flow_schema.Optional), key
+
+
+def test_saved_optional_values_are_suggested_and_clearable():
+    ev_saved = {
+        CONF_EV_SOC_ENTITY: "sensor.ev_soc",
+        CONF_EV_SOC_ATTRIBUTE: "soc",
+        CONF_EV_CAPACITY_ENTITY: "sensor.ev_capacity",
+        CONF_EV_CAPACITY_ATTRIBUTE: "kwh",
+        CONF_EV_POWER_ENTITY: "sensor.ev_power",
+        CONF_EV_POWER_ATTRIBUTE: "kw",
+        CONF_EV_ASSUMED_POWER_KW: 7.2,
+        CONF_EV_DEPARTURE_ENTITY: "input_datetime.departure",
+    }
+    rule = StopCostOverride(
+        currency="EUR",
+        energy_price_per_kwh=Decimal("0.30"),
+        session_fee=Decimal("1"),
+        charging_price_per_minute=Decimal("0.01"),
+        parking_type="per_hour",
+        parking_price=Decimal("2"),
+        idle_price_per_minute=Decimal("0.1"),
+    )
+    rule_saved = {
+        key: value
+        for key, value in rule.as_config().items()
+        if key not in ("parking_type", "parking_grace_minutes", "idle_grace_minutes")
+    }
+    for form, saved in (
+        (
+            config_flow.vol.Schema(
+                config_flow._discovery_filter_fields(
+                    DiscoveryFilterSettings(minimum_power_kw=11.0)
+                )
+            ),
+            {CONF_MIN_POWER_KW: 11.0},
+        ),
+        (
+            config_flow.personalization_schema(
+                PersonalizationProfile(minimum_power_kw=11.0)
+            ),
+            {CONF_PERSONALIZATION_MIN_POWER_KW: 11.0},
+        ),
+        (config_flow.ev_estimates_schema(EVEstimateSettings(**ev_saved)), ev_saved),
+        (config_flow.stop_cost_override_schema(rule), rule_saved),
+    ):
+        for key, value in saved.items():
+            _assert_suggested_optional(form, key, value)
+        # The frontend omits cleared fields, so validation must not refill them.
+        assert form({}).keys().isdisjoint(saved)
 
 
 def test_probatio_filter_schema_uses_serializable_range(monkeypatch):
@@ -403,7 +453,7 @@ async def _open_options_step(hass, entry, step_id: str):
     )
 
 
-def _assert_suggested_optional(data_schema, key: str, suggested_value: str) -> None:
+def _assert_suggested_optional(data_schema, key: str, suggested_value: object) -> None:
     marker = next(marker for marker in data_schema.schema if marker == key)
     assert isinstance(marker, flow_schema.Optional)
     assert marker.description == {"suggested_value": suggested_value}
@@ -1851,7 +1901,7 @@ def test_ndw_discovery_filter_options_default_and_validate():
     }
     defaults = schema(values)
     assert defaults[CONF_CONNECTOR_TYPES] == []
-    assert defaults[CONF_MIN_POWER_KW] is None
+    assert CONF_MIN_POWER_KW not in defaults
     assert defaults[CONF_REQUIRE_AVAILABLE] is False
     assert defaults[CONF_DEVICE_TRACKERS] is True
     assert CONF_ENTRY_NAME not in defaults
@@ -1869,7 +1919,7 @@ def test_ndw_discovery_filter_options_default_and_validate():
     )
     restored = restored_schema(values)
     assert restored[CONF_CONNECTOR_TYPES] == ["type-2"]
-    assert restored[CONF_MIN_POWER_KW] == 7.2
+    _assert_suggested_optional(restored_schema, CONF_MIN_POWER_KW, 7.2)
     assert restored[CONF_REQUIRE_AVAILABLE] is True
 
     selected = schema(
@@ -2138,6 +2188,26 @@ async def test_options_flow_saves_ev_estimate_settings(hass):
     assert settings.target_soc == 80
     assert settings.assumed_power_kw == 7.2
 
+    result = await _open_options_step(hass, entry, "ev_estimates")
+    _assert_suggested_optional(result["data_schema"], CONF_EV_ASSUMED_POWER_KW, 7.2)
+    # Untouched values are resubmitted; cleared ones are omitted by the frontend.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_EV_SOC_ENTITY: "sensor.ev_soc",
+            CONF_EV_CAPACITY_ENTITY: "sensor.ev_capacity",
+            CONF_EV_CAPACITY_ATTRIBUTE: "usable_kwh",
+            CONF_EV_TARGET_SOC: 80,
+        },
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    settings = EVEstimateSettings.from_config(entry.options[CONF_EV_ESTIMATES])
+    assert settings.soc_entity == "sensor.ev_soc"
+    assert settings.capacity_attribute == "usable_kwh"
+    assert settings.soc_attribute is None
+    assert settings.assumed_power_kw is None
+
 
 @pytest.mark.asyncio
 async def test_options_flow_rejects_incomplete_ev_estimate_inputs(hass):
@@ -2211,8 +2281,12 @@ async def test_stop_cost_options_round_trip_and_clear(hass, sample_stations):
         result["flow_id"],
         {"favourite_ids": ids, "extra_stay_minutes": 30, "edit_favourite": ids[0]},
     )
+    _assert_suggested_optional(
+        result["data_schema"], "energy_price_per_kwh", "0.123400"
+    )
+    # The frontend omits a cleared optional field from the submission.
     rule = settings.overrides[ids[0]].as_config()
-    rule["energy_price_per_kwh"] = ""
+    del rule["energy_price_per_kwh"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], rule)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert (
@@ -2991,7 +3065,7 @@ async def test_config_flow_surfaces_authentication_failure(hass, monkeypatch):
     assert result["errors"]["base"] == "auth"
     restored = result["data_schema"]({})
     assert restored[CONF_CONNECTOR_TYPES] == ["type-2"]
-    assert restored[CONF_MIN_POWER_KW] == 11.0
+    _assert_suggested_optional(result["data_schema"], CONF_MIN_POWER_KW, 11.0)
     assert restored[CONF_REQUIRE_AVAILABLE] is True
 
 
