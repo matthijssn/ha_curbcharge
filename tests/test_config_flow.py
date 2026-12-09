@@ -67,6 +67,7 @@ from custom_components.curbcharge.const import (
     PROVIDER_AFDC_US,
     PROVIDER_CHARGY_LU,
     PROVIDER_DIGITRAFFIC_AFIR_FI,
+    PROVIDER_DIGITRAFFIC_AFIR_FI_NAME,
     PROVIDER_ECO_MOVEMENT_BE,
     PROVIDER_ICH_TANKE_STROM_CH,
     PROVIDER_NDW_DOT_NL,
@@ -383,6 +384,12 @@ async def _open_options_step(hass, entry, step_id: str):
     return await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": step_id}
     )
+
+
+def _assert_optional_entry_name(data_schema, suggested_value: str) -> None:
+    marker = next(key for key in data_schema.schema if key == CONF_ENTRY_NAME)
+    assert isinstance(marker, flow_schema.Optional)
+    assert marker.description == {"suggested_value": suggested_value}
 
 
 @pytest.mark.asyncio
@@ -1007,7 +1014,11 @@ async def test_finland_config_flow_reshows_station_options_on_validation_failure
         result["flow_id"], {CONF_LOCATION_SOURCE: LOCATION_HOME}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], _station_options(PROVIDER_DIGITRAFFIC_AFIR_FI)
+        result["flow_id"],
+        {
+            **_station_options(PROVIDER_DIGITRAFFIC_AFIR_FI),
+            CONF_ENTRY_NAME: "Work chargers",
+        },
     )
 
     assert result["type"] is FlowResultType.FORM
@@ -1021,6 +1032,18 @@ async def test_finland_config_flow_reshows_station_options_on_validation_failure
             }
         )[CONF_PROVIDER]
         == PROVIDER_DIGITRAFFIC_AFIR_FI
+    )
+    _assert_optional_entry_name(result["data_schema"], "Work chargers")
+
+    provider.validation_error = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], _station_options(PROVIDER_DIGITRAFFIC_AFIR_FI)
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].options[CONF_ENTRY_NAME] == ""
+    assert result["result"].title == (
+        f"CurbCharge - {PROVIDER_DIGITRAFFIC_AFIR_FI_NAME} (Home)"
     )
 
 
@@ -1814,7 +1837,7 @@ def test_ndw_discovery_filter_options_default_and_validate():
     assert defaults[CONF_MIN_POWER_KW] is None
     assert defaults[CONF_REQUIRE_AVAILABLE] is False
     assert defaults[CONF_DEVICE_TRACKERS] is True
-    assert defaults[CONF_ENTRY_NAME] == ""
+    assert CONF_ENTRY_NAME not in defaults
     assert defaults[CONF_NOTIFY_ON_ERROR] is False
     assert (
         schema({**values, CONF_DEVICE_TRACKERS: False})[CONF_DEVICE_TRACKERS] is False
@@ -2518,6 +2541,8 @@ async def test_options_flow_clears_custom_entry_name(hass):
     )
     entry.add_to_hass(hass)
     result = await _open_options_step(hass, entry, "general")
+    _assert_optional_entry_name(result["data_schema"], "Work chargers")
+    # The frontend omits a cleared optional text field from the submission.
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
@@ -2525,7 +2550,6 @@ async def test_options_flow_clears_custom_entry_name(hass):
             CONF_SEARCH_RADIUS: 500,
             CONF_MAX_STATIONS: 10,
             CONF_PROVIDER: PROVIDER_NDW_DOT_NL,
-            CONF_ENTRY_NAME: "",
             CONF_INCLUDE_UNKNOWN: True,
             CONF_DEVICE_TRACKERS: True,
             CONF_NOTIFY_ON_ERROR: False,

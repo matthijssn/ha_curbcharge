@@ -292,7 +292,9 @@ def station_options_schema(
                     translation_key="provider",
                 )
             ),
-            vol.Optional(CONF_ENTRY_NAME, default=entry_name): selector.TextSelector(),
+            vol.Optional(
+                CONF_ENTRY_NAME, description={"suggested_value": entry_name}
+            ): selector.TextSelector(),
         }
     )
 
@@ -412,9 +414,11 @@ def options_schema(
             CONF_DEVICE_TRACKERS,
             default=defaults.get(CONF_DEVICE_TRACKERS, DEFAULT_DEVICE_TRACKERS),
         ): selector.BooleanSelector(),
-        vol.Required(
+        # The frontend omits a cleared optional text field, so a default would
+        # restore the saved name; a suggested value keeps clearing possible.
+        vol.Optional(
             CONF_ENTRY_NAME,
-            default=defaults.get(CONF_ENTRY_NAME, ""),
+            description={"suggested_value": defaults.get(CONF_ENTRY_NAME, "")},
         ): selector.TextSelector(),
         vol.Required(
             CONF_NOTIFY_ON_ERROR,
