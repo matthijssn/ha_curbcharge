@@ -30,6 +30,8 @@ before you head out.
 - **Estimate your charge:** Show optional per-card estimates, or configure
   vehicle sensors for native Best nearby cost and duration entities. Estimates
   need valid vehicle inputs; cost also needs complete tariff data.
+- **Compare the whole stop:** Opt into favorite stop-cost estimates with your
+  charging-pass, parking, and idle fees. Unknown costs never count as free.
 - **Choose your dashboard:** Use Home Assistant's built-in cards or the
   bundled CurbCharge card, with copyable dashboard and automation examples.
 

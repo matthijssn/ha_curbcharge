@@ -144,6 +144,39 @@ def test_documented_dashboard_examples_parse_and_link_to_canonical_files():
     assert "custom:auto-entities" in optional_section
 
 
+@pytest.mark.parametrize(
+    "state", ["complete", "incomplete", "mixed_currencies", "unavailable", "disabled"]
+)
+def test_stop_cost_card_never_claims_cheapest_from_incomplete_results(hass, state):
+    config = _yaml_block_containing(
+        GUIDE_PATH.read_text(encoding="utf-8"), "title: Favorite stop costs"
+    )
+    hass.states.async_set(
+        "sensor.your_favorite_stop_costs",
+        state,
+        {
+            "favorites": [
+                {
+                    "name": "Synthetic favorite",
+                    "status": "incomplete" if state == "incomplete" else "complete",
+                    "total": None if state == "incomplete" else 12.5,
+                    "currency": "EUR",
+                    "reason": "unknown_components" if state == "incomplete" else None,
+                }
+            ],
+            "cheapest_total": 12.5,
+            "currency": "EUR",
+        },
+    )
+    rendered = Template(config["content"], hass).async_render()
+    assert ("Cheapest estimate:" in rendered) == (state == "complete")
+    if state == "incomplete":
+        assert "incomplete (unknown_components)" in rendered
+        assert "12.5" not in rendered
+    if state in ("unavailable", "disabled"):
+        assert "Synthetic favorite" not in rendered
+
+
 def test_documented_departure_reminder_handles_no_available_favorites(hass):
     guide = GUIDE_PATH.read_text(encoding="utf-8")
     config = _yaml_block_containing(guide, "charging_departure_reminders:")

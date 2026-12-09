@@ -731,6 +731,7 @@ def _parse_tariff(
         tariff_id=_optional_string(record.get("id"), "tariff id"),
         tariff_type=_optional_string(record.get("type"), "tariff type"),
         status=status,
+        charging_time_price_verified=price_per_minute is not None,
     )
 
 

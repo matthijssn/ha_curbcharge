@@ -208,6 +208,7 @@
       "init": {
         "title": "CurbCharge-asetukset",
         "menu_options": {
+          "stop_costs": "Suosikkien pysähdyskustannukset",
           "general": "Yleiset asetukset",
           "personalization": "Personointi",
           "ev_estimates": "Sähköauton latausarviot"
@@ -275,6 +276,31 @@
           "departure_favourite_ids": "Valitse tallennettuja suosikkeja. Tavoite käyttää asetettua varaustavoitetta eikä korvaa suosikkia toisella latauspisteellä. Tallenna suosikit ensin yleisissä asetuksissa."
         }
       },
+      "stop_costs": {
+        "title": "Suosikkien pysähdyskustannukset",
+        "description": "Vertaa tallennettuja suosikkeja EV-arvioiden avulla. Lisäaika tarkoittaa latauksen jälkeistä kytkettynä oloa; pysäköintiaika sisältää latauksen ja lisäajan. Tyhjä valinta poistaa toiminnon käytöstä.",
+        "data": {
+          "favourite_ids": "Vertailtavat suosikit",
+          "extra_stay_minutes": "Lisäaika latauksen jälkeen (minuuttia)",
+          "edit_favourite": "Muokkaa yhden valitun suosikin hintoja (valinnainen)"
+        }
+      },
+      "stop_cost_override": {
+        "title": "Suosikin omat hinnat",
+        "description": "Hinnat kohteelle {station}. Kaikki summat sisältävät verot ilmoitetussa valuutassa. Tyhjät lataushinnat käyttävät lähdetietoja tai jäävät tuntemattomiksi; 0 tarkoittaa nimenomaisesti maksutonta. Maksuton pysäköintiaika alkaa saapumisesta, joutoajan maksuton jakso latauksen jälkeen. Hinnat lasketaan suhteellisesti ilman laskutusjaksoihin pyöristämistä.",
+        "data": {
+          "clear_overrides": "Poista tämän suosikin kaikki omat hinnat",
+          "currency": "Valuutta (esim. EUR)",
+          "energy_price_per_kwh": "Latauskortin hinta per kWh",
+          "session_fee": "Latauskerran maksu",
+          "charging_price_per_minute": "Latauksen minuuttihinta",
+          "parking_type": "Pysäköintisääntö",
+          "parking_price": "Pysäköinnin hinta (per kerta tai tunti)",
+          "idle_price_per_minute": "Latauksen jälkeisen joutoajan minuuttihinta",
+          "parking_grace_minutes": "Maksuton pysäköintiaika (minuuttia)",
+          "idle_grace_minutes": "Maksuton joutoaika (minuuttia)"
+        }
+      },
       "personalization": {
         "title": "Personointi",
         "data": {
@@ -312,6 +338,9 @@
       "invalid_saved_ev_estimate_settings": "Tallennetut EV-arvioasetukset ovat virheelliset. Tarkista anturit, attribuutit ja tavoite ja tallenna asetukset uudelleen. Lähtötavoite edellyttää myös aikaentiteettiä, tallennettuja suosikkeja ja matka-aikavaraa, joka ei ole negatiivinen.",
       "invalid_discovery_filters": "Anna kelvolliset hakusuodattimet. Vähimmäistehon on oltava äärellinen positiivinen luku.",
       "invalid_favourites": "Yksi tai useampi valittu suosikki ei ole enää käytettävissä. Päivitä asetukset ja yritä uudelleen.",
+      "invalid_stop_cost_settings": "Valitse tallennettuja suosikkeja, muokkaa vain valittua suosikkia ja anna äärellinen lisäaika, joka ei ole negatiivinen.",
+      "invalid_saved_stop_cost_settings": "Tallennetut pysähdyskustannusasetukset ovat virheelliset. Tarkista ja tallenna ne uudelleen.",
+      "invalid_stop_cost_override": "Käytä kelvollista valuuttaa sekä äärellisiä hintoja ja aikoja, jotka eivät ole negatiivisia. Maksullinen pysäköinti vaatii hinnan, maksuton pysäköintijakso tuntihinnan ja maksuton joutoaika joutoajan hinnan.",
       "invalid_personalization_profile": "Anna kelvollinen profiili. Tehon ja hinnan on oltava äärellisiä ja ei-negatiivisia, enimmäishinta vaatii kolmikirjaimisen valuutan, operaattoriviitteet vaativat tuetun palveluntarjoajan etuliitteen, eikä operaattori voi olla sekä suositeltu että poissuljettu.",
       "invalid_saved_personalization_profile": "Tallennettu personointiprofiili on virheellinen tai käyttää ei-tuettua skeemaversiota. Tarkista kentät ja tallenna kelvollinen profiili sen korvaamiseksi."
     }
@@ -404,6 +433,14 @@
         "cee-16a-three-phase": "CEE 16 A (kolmivaihe)",
         "cee-32a-three-phase": "CEE 32 A (kolmivaihe)",
         "domestic-a": "Kotitalouspistoke A (NEMA 1-15)"
+      }
+    },
+    "stop_cost_parking": {
+      "options": {
+        "unknown": "Tuntematon",
+        "free": "Maksuton",
+        "flat": "Per kerta",
+        "per_hour": "Per tunti"
       }
     },
     "personalization_connector_type": {
@@ -566,6 +603,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Lähellä olevat latausasemat, joiden hinnat ovat vertailukelpoisia"
+      },
+      "favorite_stop_costs": {
+        "name": "Suosikkien pysähdyskustannukset",
+        "state": {
+          "disabled": "Ei käytössä",
+          "complete": "Vertailukelpoinen",
+          "incomplete": "Puutteellinen",
+          "mixed_currencies": "Eri valuutat"
+        }
       },
       "departure_goal": {
         "name": "Lähtötavoite",

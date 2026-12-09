@@ -63,6 +63,7 @@ from .const import (
     CONF_REQUIRE_AVAILABLE,
     CONF_SCAN_INTERVAL,
     CONF_SEARCH_RADIUS,
+    CONF_STOP_COSTS,
     CONF_UNKNOWN_DATA_POLICY,
     CONFIG_ENTRY_VERSION,
     DEFAULT_DEVICE_TRACKERS,
@@ -130,6 +131,7 @@ from .providers.belgium import is_valid_belgium_api_token
 from .providers.nobil import is_valid_nobil_api_key
 from .providers.openchargemap import is_valid_openchargemap_api_key
 from .schema import vol
+from .stop_cost import StopCostOverride, StopCostSettings
 
 type FlowSchema = Any
 
@@ -676,6 +678,68 @@ def _ev_estimate_settings_from_input(
             ),
         }
     )
+
+
+def stop_costs_schema(
+    settings: StopCostSettings, favourites: list[selector.SelectOptionDict]
+) -> FlowSchema:
+    """Select favorites and the common connected-idle assumption."""
+    return vol.Schema(
+        {
+            vol.Required(
+                "favourite_ids", default=list(settings.favourite_ids)
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=favourites, multiple=True)
+            ),
+            vol.Required(
+                "extra_stay_minutes", default=settings.extra_stay_minutes
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, step="any", mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Optional("edit_favourite", default=None): vol.Any(
+                None,
+                selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=favourites)
+                ),
+            ),
+        }
+    )
+
+
+def stop_cost_override_schema(rule: StopCostOverride) -> FlowSchema:
+    """Expose simple gross fee rules; blank prices restore source/unknown values."""
+    defaults = rule.as_config()
+    fields: dict[Any, Any] = {
+        vol.Required("clear_overrides", default=False): selector.BooleanSelector(),
+        vol.Optional("currency", default=rule.currency): vol.Any(
+            None, selector.TextSelector()
+        ),
+    }
+    for key in ("energy_price_per_kwh", "session_fee", "charging_price_per_minute"):
+        fields[vol.Optional(key, default=defaults[key])] = vol.Any(
+            None, selector.TextSelector()
+        )
+    fields[vol.Required("parking_type", default=rule.parking_type)] = (
+        selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=["unknown", "free", "flat", "per_hour"],
+                translation_key="stop_cost_parking",
+            )
+        )
+    )
+    for key in ("parking_price", "idle_price_per_minute"):
+        fields[vol.Optional(key, default=defaults[key])] = vol.Any(
+            None, selector.TextSelector()
+        )
+    for key in ("parking_grace_minutes", "idle_grace_minutes"):
+        fields[vol.Required(key, default=defaults[key])] = selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, step="any", mode=selector.NumberSelectorMode.BOX
+            )
+        )
+    return vol.Schema(fields)
 
 
 def _personalization_profile_from_input(
@@ -1604,9 +1668,13 @@ class CurbChargeOptionsFlow(config_entries.OptionsFlow):
             self._saved_ev_estimate_settings()
         except ValueError:
             return await self.async_step_ev_estimates()
+        try:
+            self._saved_stop_cost_settings()
+        except ValueError:
+            return await self.async_step_stop_costs()
         return self.async_show_menu(
             step_id="init",
-            menu_options=["general", "personalization", "ev_estimates"],
+            menu_options=["general", "personalization", "ev_estimates", "stop_costs"],
         )
 
     def _saved_personalization_profile(self) -> PersonalizationProfile:
@@ -1617,6 +1685,11 @@ class CurbChargeOptionsFlow(config_entries.OptionsFlow):
     def _saved_ev_estimate_settings(self) -> EVEstimateSettings:
         return EVEstimateSettings.from_config(
             self.config_entry.options.get(CONF_EV_ESTIMATES)
+        )
+
+    def _saved_stop_cost_settings(self) -> StopCostSettings:
+        return StopCostSettings.from_config(
+            self.config_entry.options.get(CONF_STOP_COSTS)
         )
 
     async def async_step_general(
@@ -1690,6 +1763,8 @@ class CurbChargeOptionsFlow(config_entries.OptionsFlow):
                 data[CONF_PERSONALIZATION] = saved_profile.as_config()
             if CONF_EV_ESTIMATES in self.config_entry.options:
                 data[CONF_EV_ESTIMATES] = saved_ev_estimates.as_config()
+            if CONF_STOP_COSTS in self.config_entry.options:
+                data[CONF_STOP_COSTS] = self._saved_stop_cost_settings().as_config()
             if discovery_filters is not None:
                 data.update(discovery_filters.as_config())
             if defaults.get(CONF_LOCATION_SOURCE) == LOCATION_ENTITY:
@@ -1776,6 +1851,105 @@ class CurbChargeOptionsFlow(config_entries.OptionsFlow):
                 else None
             ),
         )
+
+    async def async_step_stop_costs(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Save selections, optionally editing one favorite's personal prices."""
+        errors = {}
+        try:
+            settings = self._saved_stop_cost_settings()
+        except ValueError:
+            settings = StopCostSettings()
+            errors["base"] = "invalid_saved_stop_cost_settings"
+        defaults = {**self.config_entry.data, **self.config_entry.options}
+        favourites = parse_favourite_references(
+            defaults.get(CONF_FAVOURITES, []),
+            defaults.get(CONF_PROVIDER, PROVIDER_NDW_DOT_NL),
+        )
+        favourite_ids = {favourite.provider_id for favourite in favourites}
+        options, _references = _favourite_selector_options(
+            getattr(self.config_entry, "runtime_data", None), favourites
+        )
+        options = [option for option in options if option["value"] in favourite_ids]
+        if user_input is not None:
+            try:
+                settings = StopCostSettings.from_config(
+                    {
+                        "favourite_ids": user_input.get("favourite_ids", []),
+                        "extra_stay_minutes": user_input.get("extra_stay_minutes", 0),
+                        "overrides": settings.as_config()["overrides"],
+                    }
+                )
+                edit = user_input.get("edit_favourite")
+                if not set(settings.favourite_ids) <= favourite_ids or (
+                    edit is not None and edit not in settings.favourite_ids
+                ):
+                    raise ValueError("Choose saved favorites selected for comparison")
+            except ValueError:
+                errors = {"base": "invalid_stop_cost_settings"}
+            else:
+                self._pending_stop_costs = settings
+                if edit is not None:
+                    self._stop_cost_favourite = edit
+                    return await self.async_step_stop_cost_override()
+                return self._save_stop_costs(settings)
+        return _show_form(
+            self,
+            step_id="stop_costs",
+            data_schema=stop_costs_schema(settings, options),
+            errors=errors,
+        )
+
+    async def async_step_stop_cost_override(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Validate or clear the rules for the selected stable favorite."""
+        settings = self._pending_stop_costs
+        station_id = self._stop_cost_favourite
+        rule = settings.overrides.get(station_id, StopCostOverride())
+        errors = {}
+        if user_input is not None:
+            try:
+                clear = user_input.get("clear_overrides", False)
+                if not isinstance(clear, bool):
+                    raise ValueError("Clear overrides must be a boolean")
+                rule = (
+                    StopCostOverride()
+                    if clear
+                    else StopCostOverride.from_config(
+                        {
+                            key: value
+                            for key, value in user_input.items()
+                            if key != "clear_overrides"
+                        }
+                    )
+                )
+            except ValueError:
+                errors["base"] = "invalid_stop_cost_override"
+            else:
+                overrides = dict(settings.overrides)
+                if rule == StopCostOverride():
+                    overrides.pop(station_id, None)
+                else:
+                    overrides[station_id] = rule
+                return self._save_stop_costs(
+                    StopCostSettings(
+                        settings.favourite_ids, settings.extra_stay_minutes, overrides
+                    )
+                )
+        return _show_form(
+            self,
+            step_id="stop_cost_override",
+            data_schema=stop_cost_override_schema(rule),
+            errors=errors,
+            description_placeholders={"station": station_id},
+        )
+
+    def _save_stop_costs(self, settings: StopCostSettings) -> FlowResult:
+        options = dict(self.config_entry.options)
+        options[CONF_STOP_COSTS] = settings.as_config()
+        return self.async_create_entry(title="", data=options)
 
     async def async_step_personalization(
         self, user_input: dict[str, Any] | None = None

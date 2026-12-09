@@ -34,6 +34,7 @@ from .const import (
     CONF_PROVIDER,
     CONF_SCAN_INTERVAL,
     CONF_SEARCH_RADIUS,
+    CONF_STOP_COSTS,
     CONFIG_ENTRY_VERSION,
     DEFAULT_DEVICE_TRACKERS,
     DEFAULT_INCLUDE_UNKNOWN,
@@ -73,6 +74,7 @@ from .notifications import (
 from .providers import create_provider
 from .providers.base import ChargingProviderError
 from .services import async_setup_services
+from .stop_cost import StopCostSettings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -222,6 +224,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CurbChargeConfigEntry) -
         ev_estimate_settings = EVEstimateSettings.from_config(
             options.get(CONF_EV_ESTIMATES)
         )
+        stop_cost_settings = StopCostSettings.from_config(options.get(CONF_STOP_COSTS))
     except ValueError as err:
         await _async_notify_setup_error(hass, entry, "invalid_config")
         raise ConfigEntryNotReady(
@@ -303,6 +306,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CurbChargeConfigEntry) -
         discovery_filters=discovery_filters,
         personalization_profile=personalization_profile,
         ev_estimate_settings=ev_estimate_settings,
+        stop_cost_settings=stop_cost_settings,
         device_trackers_enabled=device_trackers,
         notify_on_error=notify_on_error,
     )
@@ -419,10 +423,14 @@ async def _async_options_updated(
         ev_estimate_settings = EVEstimateSettings.from_config(
             options.get(CONF_EV_ESTIMATES)
         )
+        stop_cost_settings = StopCostSettings.from_config(options.get(CONF_STOP_COSTS))
     except ValueError:
         await hass.config_entries.async_reload(entry.entry_id)
         return
-    if ev_estimate_settings != coordinator.ev_estimate_settings:
+    if (
+        ev_estimate_settings != coordinator.ev_estimate_settings
+        or stop_cost_settings != coordinator.stop_cost_settings
+    ):
         await hass.config_entries.async_reload(entry.entry_id)
         return
     if (

@@ -671,6 +671,7 @@ def test_time_price_is_hourly_and_independent_of_billing_step(step_size):
 
     assert tariff is not None
     assert tariff.price_per_minute == Decimal("0.0605")
+    assert tariff.charging_time_price_verified
 
 
 @pytest.mark.parametrize(

@@ -65,6 +65,7 @@ from .statistics import (
     group_stations_by_site,
     site_availability_statistics,
 )
+from .stop_cost import StopCostOverride, estimate_stop_cost
 
 PARALLEL_UPDATES = 0
 _TOP_NEARBY_LIMIT = 5
@@ -112,6 +113,7 @@ async def async_setup_entry(
         EstimatedChargingCostSensor(coordinator, entry),
         EstimatedChargingDurationSensor(coordinator, entry),
         DepartureGoalSensor(coordinator, entry),
+        FavoriteStopCostsSensor(coordinator, entry),
     ]
     _migrate_aggregate_entity_ids(hass, entry, aggregate_entities)
     async_add_entities(aggregate_entities)
@@ -1775,7 +1777,7 @@ class FastestAvailableChargerSensor(_SelectedChargerSensor):
 
 
 class _EVEstimateSensor(CoordinatorEntity[CurbChargeCoordinator], SensorEntity):
-    """Base for estimates using the current Best nearby station and vehicle inputs."""
+    """Base for estimates that react to configured vehicle inputs."""
 
     _attr_has_entity_name = True
     _unique_id_suffix: str
@@ -1863,6 +1865,92 @@ class EstimatedChargingDurationSensor(_EVEstimateSensor):
             return None
         energy_needed, _station = estimate_inputs
         return _ev_duration_hours(self.coordinator.hass, self._settings, energy_needed)
+
+
+class FavoriteStopCostsSensor(_EVEstimateSensor):
+    """Compare complete stop estimates without changing charger recommendations."""
+
+    _attr_translation_key = "favorite_stop_costs"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["disabled", "complete", "incomplete", "mixed_currencies"]
+    _unique_id_suffix = "favorite_stop_costs"
+
+    @property
+    def native_value(self) -> str:
+        return str(self.extra_state_attributes["comparison_status"])
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        coordinator = self.coordinator
+        settings = coordinator.stop_cost_settings
+        energy = _ev_energy_needed(coordinator.hass, self._settings)
+        duration = (
+            _ev_duration_hours(coordinator.hass, self._settings, energy)
+            if energy is not None
+            else None
+        )
+        minutes = duration * 60 if duration is not None else None
+        if energy == 0:
+            minutes = 0
+        if minutes is not None and not isfinite(minutes):
+            minutes = None
+        favorites = []
+        for station_id in settings.favourite_ids:
+            station = (
+                (coordinator.data or {}).get(station_id)
+                if coordinator.last_update_success
+                and station_id in coordinator.favourite_ids
+                else None
+            )
+            estimate = estimate_stop_cost(
+                station,
+                settings.overrides.get(station_id, StopCostOverride()),
+                energy,
+                minutes,
+                settings.extra_stay_minutes,
+            )
+            favorites.append(
+                {
+                    "station_id": station_id,
+                    "provider": coordinator.provider_id,
+                    "name": station.name if station is not None else station_id,
+                    **estimate,
+                }
+            )
+        currencies = {item["currency"] for item in favorites}
+        status = (
+            "disabled"
+            if not favorites
+            else "incomplete"
+            if any(item["status"] != "complete" for item in favorites)
+            else "mixed_currencies"
+            if len(currencies) != 1
+            else "complete"
+        )
+        cheapest = (
+            min(item["total"] for item in favorites) if status == "complete" else None
+        )
+        return {
+            "comparison_status": status,
+            "currency": next(iter(currencies)) if status == "complete" else None,
+            "cheapest_total": cheapest,
+            "cheapest_favorite_ids": sorted(
+                item["station_id"]
+                for item in favorites
+                if cheapest is not None and item["total"] == cheapest
+            ),
+            "required_energy_kwh": energy,
+            "charging_minutes": minutes,
+            "extra_stay_minutes": settings.extra_stay_minutes,
+            "assumptions": {
+                "power_basis": "vehicle_or_assumed",
+                "parking_duration": "charging_plus_extra_stay",
+                "extra_stay_is_connected_idle": True,
+                "charging_losses_included": False,
+                "billing_rounding_included": False,
+            },
+            "favorites": favorites,
+        }
 
 
 class DepartureGoalSensor(_EVEstimateSensor):

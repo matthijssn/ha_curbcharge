@@ -54,6 +54,7 @@ from custom_components.curbcharge.const import (
     CONF_REQUIRE_AVAILABLE,
     CONF_SCAN_INTERVAL,
     CONF_SEARCH_RADIUS,
+    CONF_STOP_COSTS,
     CONF_UNKNOWN_DATA_POLICY,
     DEFAULT_LOCATION_MOVEMENT_THRESHOLD_M,
     DEFAULT_SCAN_INTERVAL_MINUTES,
@@ -93,6 +94,7 @@ from custom_components.curbcharge.providers.base import (
     UnsupportedLocationError,
     UnsupportedProviderError,
 )
+from custom_components.curbcharge.stop_cost import StopCostOverride, StopCostSettings
 from tests.conftest import FakeProvider
 from tests.providers.test_belgium import (
     FakeResponse,
@@ -279,6 +281,17 @@ def test_ev_estimates_schema_defaults_to_unconfigured():
     assert values[CONF_EV_POWER_ENTITY] is None
 
 
+def test_stop_cost_forms_serialize_with_probatio():
+    to_field_list = getattr(config_flow.vol, "to_field_list", None)
+    if to_field_list is None:
+        pytest.skip("Probatio field-list serialization is unavailable")
+    for form in (
+        config_flow.stop_costs_schema(StopCostSettings(), []),
+        config_flow.stop_cost_override_schema(StopCostOverride()),
+    ):
+        assert to_field_list(form, custom_serializer=cv.custom_serializer)
+
+
 def test_probatio_filter_schema_uses_serializable_range(monkeypatch):
     voluptuous = import_module("voluptuous")
     probatio = SimpleNamespace(
@@ -365,6 +378,7 @@ async def _open_options_step(hass, entry, step_id: str):
         "general",
         "personalization",
         "ev_estimates",
+        "stop_costs",
     }
     return await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": step_id}
@@ -1931,6 +1945,7 @@ async def test_options_flow_menu_keeps_general_options_separate(hass):
         "general",
         "personalization",
         "ev_estimates",
+        "stop_costs",
     }
     general = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "general"}
@@ -2070,6 +2085,159 @@ async def test_options_flow_rejects_incomplete_ev_estimate_inputs(hass):
     assert result["errors"] == {"base": "invalid_ev_estimate_settings"}
 
 
+async def test_stop_cost_options_round_trip_and_clear(hass, sample_stations):
+    favorites = [
+        FavouriteStationReference.from_station(station).as_config()
+        for station in sample_stations[:2]
+    ]
+    ids = [item["provider_id"] for item in favorites]
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=_station_options(),
+        options={CONF_FAVOURITES: favorites, CONF_SCAN_INTERVAL: 7},
+    )
+    entry.add_to_hass(hass)
+    for station_id, price in zip(ids, ("0.123400", "0"), strict=True):
+        result = await _open_options_step(hass, entry, "stop_costs")
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                "favourite_ids": ids,
+                "extra_stay_minutes": 30,
+                "edit_favourite": station_id,
+            },
+        )
+        assert result["step_id"] == "stop_cost_override"
+        assert result["description_placeholders"] == {"station": station_id}
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                "currency": "eur",
+                "energy_price_per_kwh": price,
+                "parking_type": "free",
+                "idle_price_per_minute": "0.1",
+                "idle_grace_minutes": 15,
+            },
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+    settings = StopCostSettings.from_config(entry.options[CONF_STOP_COSTS])
+    assert settings.favourite_ids == tuple(ids)
+    assert settings.extra_stay_minutes == 30
+    assert settings.overrides[ids[0]].energy_price_per_kwh == Decimal("0.123400")
+    assert settings.overrides[ids[1]].energy_price_per_kwh == 0
+    assert entry.options[CONF_FAVOURITES] == favorites
+    assert entry.options[CONF_SCAN_INTERVAL] == 7
+
+    result = await _open_options_step(hass, entry, "stop_costs")
+    assert result["data_schema"]({})["favourite_ids"] == ids
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"favourite_ids": ids, "extra_stay_minutes": 30, "edit_favourite": ids[0]},
+    )
+    rule = settings.overrides[ids[0]].as_config()
+    rule["energy_price_per_kwh"] = ""
+    result = await hass.config_entries.options.async_configure(result["flow_id"], rule)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert (
+        entry.options[CONF_STOP_COSTS]["overrides"][ids[0]]["energy_price_per_kwh"]
+        is None
+    )
+
+    result = await _open_options_step(hass, entry, "stop_costs")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"favourite_ids": ids, "edit_favourite": ids[0]}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"clear_overrides": True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert ids[0] not in entry.options[CONF_STOP_COSTS]["overrides"]
+    assert ids[1] in entry.options[CONF_STOP_COSTS]["overrides"]
+    result = await _open_options_step(hass, entry, "stop_costs")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"favourite_ids": []}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_STOP_COSTS]["favourite_ids"] == []
+    assert ids[1] in entry.options[CONF_STOP_COSTS]["overrides"]
+
+
+@pytest.mark.parametrize(
+    "user_input",
+    [
+        {"favourite_ids": ["not-saved"]},
+        {"favourite_ids": [], "edit_favourite": "not-selected"},
+        {"extra_stay_minutes": -1},
+    ],
+)
+async def test_stop_cost_step_rejects_invalid_selection(hass, user_input):
+    """Exercise raw-input validation before HA's selector validation."""
+    entry = MockConfigEntry(domain=DOMAIN, data=_station_options())
+    entry.add_to_hass(hass)
+    result = await _open_options_step(hass, entry, "stop_costs")
+    flow = hass.config_entries.options._progress[result["flow_id"]]
+    result = await flow.async_step_stop_costs(user_input)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_stop_cost_settings"}
+    assert CONF_STOP_COSTS not in entry.options
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"currency": "ZZZ"},
+        {"currency": "EUR", "session_fee": "-1"},
+        {"currency": "EUR", "parking_type": "per_hour"},
+        {"idle_grace_minutes": 5},
+        {"clear_overrides": "yes"},
+    ],
+)
+async def test_stop_cost_step_rejects_invalid_override(
+    hass, sample_stations, overrides
+):
+    """Exercise raw rules without the BooleanSelector coercing strings."""
+    favorite = FavouriteStationReference.from_station(sample_stations[0])
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=_station_options(),
+        options={CONF_FAVOURITES: [favorite.as_config()]},
+    )
+    entry.add_to_hass(hass)
+    result = await _open_options_step(hass, entry, "stop_costs")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "favourite_ids": [favorite.provider_id],
+            "edit_favourite": favorite.provider_id,
+        },
+    )
+    flow = hass.config_entries.options._progress[result["flow_id"]]
+    result = await flow.async_step_stop_cost_override(overrides)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_stop_cost_override"}
+    assert CONF_STOP_COSTS not in entry.options
+
+
+async def test_stop_cost_options_report_and_replace_malformed_saved_settings(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=_station_options(),
+        options={CONF_STOP_COSTS: {"unexpected": True}},
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "stop_costs"
+    assert result["errors"] == {"base": "invalid_saved_stop_cost_settings"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"favourite_ids": []}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert (
+        StopCostSettings.from_config(entry.options[CONF_STOP_COSTS])
+        == StopCostSettings()
+    )
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "entity", ["input_datetime.trip", "datetime.trip", "sensor.trip"]
@@ -2189,6 +2357,13 @@ async def test_general_options_preserve_a_saved_personalization_profile(hass):
         CONF_FAVOURITES: [],
         CONF_PERSONALIZATION: profile,
         CONF_EV_ESTIMATES: ev_estimates,
+        CONF_STOP_COSTS: StopCostSettings(
+            overrides={
+                "retained-favorite": StopCostOverride(
+                    currency="EUR", session_fee=Decimal("2")
+                )
+            }
+        ).as_config(),
     }
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -2215,6 +2390,7 @@ async def test_general_options_preserve_a_saved_personalization_profile(hass):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_PERSONALIZATION] == profile
     assert entry.options[CONF_EV_ESTIMATES] == ev_estimates
+    assert entry.options[CONF_STOP_COSTS] == original_options[CONF_STOP_COSTS]
 
 
 @pytest.mark.asyncio

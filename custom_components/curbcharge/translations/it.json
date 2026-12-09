@@ -208,6 +208,7 @@
       "init": {
         "title": "Opzioni CurbCharge",
         "menu_options": {
+          "stop_costs": "Costi di sosta dei preferiti",
           "general": "Impostazioni generali",
           "personalization": "Personalizzazione",
           "ev_estimates": "Stime di ricarica EV"
@@ -275,6 +276,31 @@
           "departure_favourite_ids": "Scegliere preferiti salvati. L'obiettivo riutilizza il livello di carica desiderato e non sostituisce un preferito con un'altra colonnina. Salvare prima i preferiti nelle impostazioni generali."
         }
       },
+      "stop_costs": {
+        "title": "Costi di sosta dei preferiti",
+        "description": "Confronta i preferiti salvati usando le stime EV. La sosta aggiuntiva è il tempo trascorso collegati dopo la ricarica; il parcheggio comprende ricarica e sosta aggiuntiva. Lascia vuota la selezione per disattivare.",
+        "data": {
+          "favourite_ids": "Preferiti da confrontare",
+          "extra_stay_minutes": "Sosta dopo la ricarica (minuti)",
+          "edit_favourite": "Modifica i prezzi di un preferito selezionato (facoltativo)"
+        }
+      },
+      "stop_cost_override": {
+        "title": "Tariffe personali per preferito",
+        "description": "Prezzi per {station}. Tutti gli importi includono le imposte nella valuta indicata. I prezzi di ricarica vuoti usano i dati della fonte o restano sconosciuti; 0 significa esplicitamente gratuito. La franchigia del parcheggio inizia all'arrivo, quella di occupazione dopo la ricarica. Le tariffe sono proporzionali, senza arrotondamento agli scatti di fatturazione.",
+        "data": {
+          "clear_overrides": "Cancella tutte le tariffe personali di questo preferito",
+          "currency": "Valuta (ad es. EUR)",
+          "energy_price_per_kwh": "Prezzo della tessera di ricarica per kWh",
+          "session_fee": "Costo per sessione",
+          "charging_price_per_minute": "Prezzo al minuto di ricarica",
+          "parking_type": "Regola di parcheggio",
+          "parking_price": "Prezzo del parcheggio (per sosta o ora)",
+          "idle_price_per_minute": "Prezzo al minuto di occupazione dopo ricarica",
+          "parking_grace_minutes": "Parcheggio gratuito (minuti)",
+          "idle_grace_minutes": "Franchigia dopo ricarica (minuti)"
+        }
+      },
       "personalization": {
         "title": "Personalizzazione",
         "data": {
@@ -312,6 +338,9 @@
       "invalid_saved_ev_estimate_settings": "Le impostazioni EV salvate non sono valide. Controlla sensori, attributi e obiettivo, quindi salvale di nuovo. L'obiettivo di partenza richiede anche un'entità oraria, preferiti salvati e un margine di viaggio non negativo.",
       "invalid_discovery_filters": "Inserisci filtri di ricerca validi. La potenza minima deve essere un numero positivo finito.",
       "invalid_favourites": "Uno o più preferiti selezionati non sono più disponibili. Aggiorna le opzioni e riprova.",
+      "invalid_stop_cost_settings": "Scegli preferiti salvati, modifica solo un preferito selezionato e inserisci una sosta aggiuntiva finita e non negativa.",
+      "invalid_saved_stop_cost_settings": "Le impostazioni salvate dei costi di sosta non sono valide. Controllale e salvale di nuovo.",
+      "invalid_stop_cost_override": "Usa una valuta valida e prezzi e durate finiti e non negativi. Il parcheggio a pagamento richiede un prezzo; la sua franchigia richiede una tariffa oraria e quella dopo ricarica una tariffa di occupazione.",
       "invalid_personalization_profile": "Inserisci un profilo valido. Potenza e prezzo devono essere finiti e non negativi, un prezzo massimo richiede una valuta di tre lettere, i riferimenti agli operatori richiedono un prefisso di fornitore supportato e un operatore non può essere sia preferito sia escluso.",
       "invalid_saved_personalization_profile": "Il profilo di personalizzazione salvato è malformato o usa una versione di schema non supportata. Controlla i campi e salva un profilo valido per sostituirlo."
     }
@@ -404,6 +433,14 @@
         "cee-16a-three-phase": "CEE 16 A (trifase)",
         "cee-32a-three-phase": "CEE 32 A (trifase)",
         "domestic-a": "Domestica A (NEMA 1-15)"
+      }
+    },
+    "stop_cost_parking": {
+      "options": {
+        "unknown": "Sconosciuto",
+        "free": "Gratuito",
+        "flat": "Per sosta",
+        "per_hour": "Per ora"
       }
     },
     "personalization_connector_type": {
@@ -566,6 +603,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Stazioni con prezzi confrontabili nelle vicinanze"
+      },
+      "favorite_stop_costs": {
+        "name": "Costi di sosta dei preferiti",
+        "state": {
+          "disabled": "Disattivato",
+          "complete": "Confrontabile",
+          "incomplete": "Incompleto",
+          "mixed_currencies": "Valute diverse"
+        }
       },
       "departure_goal": {
         "name": "Obiettivo di partenza",

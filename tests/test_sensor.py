@@ -47,6 +47,7 @@ from custom_components.curbcharge.sensor import (
     EstimatedChargingDurationSensor,
     FastestAvailableChargerSensor,
     FavoriteStatusSensor,
+    FavoriteStopCostsSensor,
     FavoriteSummarySensor,
     MaximumChargingPowerSensor,
     NearbyAvailabilityPercentageSensor,
@@ -72,6 +73,7 @@ from custom_components.curbcharge.sensor import (
     async_setup_dynamic_site_summary_sensors,
 )
 from custom_components.curbcharge.statistics import MAX_OPERATOR_SUMMARIES
+from custom_components.curbcharge.stop_cost import StopCostOverride, StopCostSettings
 from tests.conftest import FakeProvider
 
 
@@ -150,6 +152,7 @@ def _coordinator(
     favourites=(),
     personalization_profile=None,
     ev_estimate_settings=None,
+    stop_cost_settings=None,
 ):
     if provider is None:
         provider = FakeProvider()
@@ -165,6 +168,7 @@ def _coordinator(
         favourites,
         personalization_profile=personalization_profile,
         ev_estimate_settings=ev_estimate_settings,
+        stop_cost_settings=stop_cost_settings,
     )
     coordinator.async_set_updated_data({station.provider_id: station})
     return coordinator
@@ -219,6 +223,151 @@ def test_ev_estimate_sensors_use_best_nearby_price_and_vehicle_power(
     assert cost.native_value == pytest.approx(14.05)
     assert cost.native_unit_of_measurement == "EUR"
     assert duration.native_value == pytest.approx(3)
+
+
+@pytest.mark.parametrize(
+    "comparison", ["complete", "tie", "mixed_currencies", "incomplete"]
+)
+def test_stop_costs_compare_only_selected_favorites_without_changing_legacy_estimates(
+    hass, sample_stations, comparison
+):
+    stations = [
+        _selection_station(station, distance=10 + index, power=300, price="0.35")
+        for index, station in enumerate(
+            (
+                *sample_stations[:2],
+                replace(sample_stations[0], provider_id="unselected-station"),
+            )
+        )
+    ]
+    favorites = tuple(
+        FavouriteStationReference.from_station(station) for station in stations[:2]
+    )
+    ids = [favorite.provider_id for favorite in favorites]
+    rule = StopCostOverride(
+        currency="EUR",
+        energy_price_per_kwh=Decimal("0.5"),
+        session_fee=Decimal(1),
+        charging_price_per_minute=Decimal(0),
+        parking_type="free",
+        idle_price_per_minute=Decimal(0),
+    )
+    second = replace(rule, energy_price_per_kwh=Decimal("0.25"))
+    if comparison == "tie":
+        second = rule
+    elif comparison == "mixed_currencies":
+        second = replace(second, currency="USD")
+    elif comparison == "incomplete":
+        second = replace(second, parking_type="unknown")
+    settings = StopCostSettings(tuple(ids), 15, {ids[0]: rule, ids[1]: second})
+    hass.states.async_set("sensor.ev_soc", "50", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.ev_capacity", "60", {"unit_of_measurement": "kWh"})
+    coordinator = _coordinator(
+        hass,
+        stations[0],
+        favourites=favorites,
+        ev_estimate_settings=EVEstimateSettings(
+            soc_entity="sensor.ev_soc",
+            capacity_entity="sensor.ev_capacity",
+            target_soc=80,
+            assumed_power_kw=10,
+        ),
+        stop_cost_settings=settings,
+    )
+    coordinator.async_set_updated_data(
+        {station.provider_id: station for station in stations}
+    )
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="stop-costs")
+    cost = EstimatedChargingCostSensor(coordinator, entry)
+    before = (
+        cost.native_value,
+        cost.extra_state_attributes,
+        cost.unique_id,
+        coordinator.recommendation_results,
+    )
+    sensor = FavoriteStopCostsSensor(coordinator, entry)
+    attributes = sensor.extra_state_attributes
+    assert sensor.native_value == ("complete" if comparison == "tie" else comparison)
+    assert [item["station_id"] for item in attributes["favorites"]] == ids
+    assert attributes["required_energy_kwh"] == 18
+    assert attributes["charging_minutes"] == 108
+    assert attributes["extra_stay_minutes"] == 15
+    if comparison in ("complete", "tie"):
+        assert attributes["currency"] == "EUR"
+        assert attributes["cheapest_total"] == (10 if comparison == "tie" else 5.5)
+        assert attributes["cheapest_favorite_ids"] == (
+            sorted(ids) if comparison == "tie" else [ids[1]]
+        )
+    else:
+        assert attributes["cheapest_total"] is None
+        assert attributes["cheapest_favorite_ids"] == []
+        assert attributes["currency"] is None
+        assert attributes["favorites"][0]["total"] == 10
+    assert (
+        cost.native_value,
+        cost.extra_state_attributes,
+        cost.unique_id,
+        coordinator.recommendation_results,
+    ) == before
+    assert all(station.tariff.price_per_kwh == Decimal("0.35") for station in stations)
+
+
+def test_stop_costs_disabled_and_unavailable_inputs(hass, sample_stations):
+    station = sample_stations[0]
+    favorite = FavouriteStationReference.from_station(station)
+    coordinator = _coordinator(
+        hass,
+        station,
+        favourites=(favorite,),
+        ev_estimate_settings=EVEstimateSettings(
+            soc_entity="sensor.ev_soc",
+            capacity_entity="sensor.ev_capacity",
+            target_soc=80,
+            assumed_power_kw=10,
+        ),
+    )
+    sensor = FavoriteStopCostsSensor(coordinator, MockConfigEntry(domain=DOMAIN))
+    assert sensor.native_value == "disabled"
+    rule = StopCostOverride(
+        currency="EUR",
+        energy_price_per_kwh=Decimal(0),
+        session_fee=Decimal(0),
+        charging_price_per_minute=Decimal(0),
+        parking_type="free",
+    )
+    coordinator.stop_cost_settings = StopCostSettings(
+        (station.provider_id,), overrides={station.provider_id: rule}
+    )
+    assert sensor.native_value == "incomplete"
+    assert (
+        sensor.extra_state_attributes["favorites"][0]["reason"]
+        == "invalid_vehicle_inputs"
+    )
+    hass.states.async_set("sensor.ev_soc", "90", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.ev_capacity", "60", {"unit_of_measurement": "kWh"})
+    assert sensor.native_value == "complete"
+    assert sensor.extra_state_attributes["cheapest_total"] == 0
+    assert sensor.extra_state_attributes["charging_minutes"] == 0
+    hass.states.async_set("sensor.ev_soc", "50", {"unit_of_measurement": "%"})
+    coordinator.last_update_success = False
+    assert sensor.native_value == "incomplete"
+    assert not sensor.available
+    coordinator.last_update_success = True
+    coordinator.async_set_updated_data(
+        {station.provider_id: replace(station, is_stale=True)}
+    )
+    assert sensor.native_value == "incomplete"
+    coordinator.async_set_updated_data({station.provider_id: station})
+    coordinator.favourite_ids.clear()
+    assert sensor.native_value == "incomplete"
+    assert sensor.extra_state_attributes["cheapest_favorite_ids"] == []
+    coordinator.favourite_ids.add(station.provider_id)
+    coordinator.ev_estimate_settings = replace(
+        coordinator.ev_estimate_settings, assumed_power_kw=1e-306
+    )
+    sensor = FavoriteStopCostsSensor(coordinator, MockConfigEntry(domain=DOMAIN))
+    assert sensor.native_value == "incomplete"
+    assert sensor.extra_state_attributes["charging_minutes"] is None
 
 
 def test_ev_estimates_use_attributes_and_zero_energy(hass, sample_stations):

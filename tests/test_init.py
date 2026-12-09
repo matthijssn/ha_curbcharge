@@ -42,6 +42,7 @@ from custom_components.curbcharge.const import (
     CONF_REQUIRE_AVAILABLE,
     CONF_SCAN_INTERVAL,
     CONF_SEARCH_RADIUS,
+    CONF_STOP_COSTS,
     DEFAULT_LOCATION_MOVEMENT_THRESHOLD_M,
     DEFAULT_SCAN_INTERVAL_MINUTES,
     DOMAIN,
@@ -73,6 +74,7 @@ from custom_components.curbcharge.providers.base import (
     ChargingProviderError,
     ProviderRateLimitError,
 )
+from custom_components.curbcharge.stop_cost import StopCostOverride, StopCostSettings
 from tests.conftest import FakeProvider
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
@@ -2406,13 +2408,87 @@ async def test_setup_rejects_malformed_saved_personalization_profile(hass):
 
 
 @pytest.mark.asyncio
-async def test_setup_rejects_malformed_saved_ev_estimates(hass):
-    entry = _entry(options={CONF_EV_ESTIMATES: {"unknown": True}})
+@pytest.mark.parametrize("option", [CONF_EV_ESTIMATES, CONF_STOP_COSTS])
+async def test_setup_rejects_malformed_saved_estimate_options(hass, option):
+    entry = _entry(options={option: {"unknown": True}})
 
     with pytest.raises(ConfigEntryNotReady) as error:
         await curbcharge.async_setup_entry(hass, entry)
 
     assert error.value.translation_key == "invalid_config"
+
+
+async def test_stop_costs_update_on_vehicle_inputs_and_reload_for_overrides(
+    hass, monkeypatch, sample_stations
+):
+    station = replace(
+        sample_stations[0],
+        tariff=ChargingTariff(
+            "EUR", Decimal("0.35"), Decimal("2.5"), None, None, "test"
+        ),
+        tariff_status=None,
+    )
+    favorite = FavouriteStationReference.from_station(station)
+    vehicle = EVEstimateSettings(
+        soc_entity="sensor.ev_soc",
+        capacity_entity="sensor.ev_capacity",
+        target_soc=80,
+        assumed_power_kw=10,
+    )
+    rule = StopCostOverride(
+        currency="EUR",
+        energy_price_per_kwh=Decimal("0.25"),
+        session_fee=Decimal(1),
+        charging_price_per_minute=Decimal(0),
+        parking_type="free",
+    )
+    settings = StopCostSettings(
+        (station.provider_id,), overrides={station.provider_id: rule}
+    )
+    entry = _entry(
+        options={
+            CONF_EV_ESTIMATES: vehicle.as_config(),
+            CONF_FAVOURITES: [favorite.as_config()],
+            CONF_STOP_COSTS: settings.as_config(),
+        }
+    )
+    provider = FakeProvider([(station,)])
+    monkeypatch.setattr(curbcharge, "create_provider", lambda *_args: provider)
+    hass.states.async_set("sensor.ev_soc", "50", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.ev_capacity", "60", {"unit_of_measurement": "kWh"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.runtime_data.stop_cost_settings == settings
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_favorite_stop_costs"
+    )
+    assert hass.states.get(entity_id).state == "complete"
+    assert hass.states.get(entity_id).attributes["cheapest_total"] == 5.5
+    calls = len(provider.station_calls)
+    hass.states.async_set("sensor.ev_soc", "60", {"unit_of_measurement": "%"})
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).attributes["cheapest_total"] == 4
+    assert len(provider.station_calls) == calls
+    changed = replace(
+        settings,
+        overrides={
+            station.provider_id: replace(rule, energy_price_per_kwh=Decimal("0.5"))
+        },
+    )
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_STOP_COSTS: changed.as_config()}
+    )
+    await hass.async_block_till_done()
+    assert entry.runtime_data.stop_cost_settings == changed
+    assert hass.states.get(entity_id).attributes["cheapest_total"] == 7
+    assert (
+        registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_favorite_stop_costs"
+        )
+        == entity_id
+    )
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.asyncio

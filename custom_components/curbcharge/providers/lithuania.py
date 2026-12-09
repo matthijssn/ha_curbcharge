@@ -965,6 +965,7 @@ def _parse_tariff(
         tariff_id=tariff_id,
         tariff_type=tariff_type,
         status=tariff_status,
+        charging_time_price_verified=per_minute is not None,
     )
 
 
