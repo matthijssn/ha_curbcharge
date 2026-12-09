@@ -208,6 +208,7 @@
       "init": {
         "title": "Options CurbCharge",
         "menu_options": {
+          "stop_costs": "Coût des arrêts favoris",
           "general": "Paramètres généraux",
           "personalization": "Personnalisation",
           "ev_estimates": "Estimations de recharge EV"
@@ -275,6 +276,31 @@
           "departure_favourite_ids": "Choisissez des favoris enregistrés. L'objectif réutilise la charge cible et ne remplace jamais un favori par une autre borne. Enregistrez les favoris dans les paramètres généraux."
         }
       },
+      "stop_costs": {
+        "title": "Coût des arrêts favoris",
+        "description": "Comparez les favoris enregistrés avec les estimations EV. Le séjour supplémentaire est le temps passé branché après la recharge ; le stationnement couvre la recharge et ce séjour. Une sélection vide désactive la fonction.",
+        "data": {
+          "favourite_ids": "Favoris à comparer",
+          "extra_stay_minutes": "Séjour après la recharge (minutes)",
+          "edit_favourite": "Modifier les prix d'un favori sélectionné (facultatif)"
+        }
+      },
+      "stop_cost_override": {
+        "title": "Tarifs personnels par favori",
+        "description": "Prix pour {station}. Tous les montants incluent les taxes dans la devise saisie. Les prix de recharge vides utilisent les données source ou restent inconnus ; 0 signifie explicitement gratuit. La franchise de stationnement commence à l'arrivée, celle d'occupation après la recharge. Les tarifs sont proportionnels, sans arrondi aux tranches de facturation.",
+        "data": {
+          "clear_overrides": "Effacer tous les tarifs personnels de ce favori",
+          "currency": "Devise (par ex. EUR)",
+          "energy_price_per_kwh": "Prix de la carte de recharge par kWh",
+          "session_fee": "Frais par session",
+          "charging_price_per_minute": "Prix par minute de recharge",
+          "parking_type": "Règle de stationnement",
+          "parking_price": "Prix du stationnement (par arrêt ou heure)",
+          "idle_price_per_minute": "Prix par minute d'occupation après recharge",
+          "parking_grace_minutes": "Stationnement gratuit (minutes)",
+          "idle_grace_minutes": "Franchise après recharge (minutes)"
+        }
+      },
       "personalization": {
         "title": "Personnalisation",
         "data": {
@@ -312,6 +338,9 @@
       "invalid_saved_ev_estimate_settings": "Les paramètres d’estimation EV enregistrés sont invalides. Vérifiez les capteurs, attributs et cible, puis enregistrez-les à nouveau. L'objectif de départ exige aussi une entité horaire, des favoris enregistrés et une marge de trajet positive ou nulle.",
       "invalid_discovery_filters": "Saisissez des filtres valides. La puissance minimale doit être un nombre fini positif.",
       "invalid_favourites": "Une ou plusieurs bornes favorites sélectionnées ne sont plus disponibles. Actualisez les options et réessayez.",
+      "invalid_stop_cost_settings": "Choisissez des favoris enregistrés, modifiez uniquement un favori sélectionné et saisissez un séjour supplémentaire fini, positif ou nul.",
+      "invalid_saved_stop_cost_settings": "Les paramètres de coût d'arrêt enregistrés sont invalides. Vérifiez-les et enregistrez-les à nouveau.",
+      "invalid_stop_cost_override": "Utilisez une devise valide et des prix et durées finis, positifs ou nuls. Le stationnement payant exige un prix ; sa franchise exige un tarif horaire et la franchise après recharge exige un tarif d'occupation.",
       "invalid_personalization_profile": "Saisissez un profil valide. La puissance et le prix doivent être finis et non négatifs, un prix maximum exige une devise de trois lettres, les références d'opérateur doivent utiliser un préfixe fournisseur pris en charge, et un opérateur ne peut pas être à la fois préféré et exclu.",
       "invalid_saved_personalization_profile": "Le profil de personnalisation enregistré est mal formé ou utilise une version de schéma non prise en charge. Vérifiez les champs et enregistrez un profil valide pour le remplacer."
     }
@@ -404,6 +433,14 @@
         "cee-16a-three-phase": "CEE 16 A (triphasé)",
         "cee-32a-three-phase": "CEE 32 A (triphasé)",
         "domestic-a": "Prise domestique type A (NEMA 1-15)"
+      }
+    },
+    "stop_cost_parking": {
+      "options": {
+        "unknown": "Inconnu",
+        "free": "Gratuit",
+        "flat": "Par arrêt",
+        "per_hour": "Par heure"
       }
     },
     "personalization_connector_type": {
@@ -566,6 +603,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Bornes avec des prix comparables à proximité"
+      },
+      "favorite_stop_costs": {
+        "name": "Coût des arrêts favoris",
+        "state": {
+          "disabled": "Désactivé",
+          "complete": "Comparable",
+          "incomplete": "Incomplet",
+          "mixed_currencies": "Devises différentes"
+        }
       },
       "departure_goal": {
         "name": "Objectif de départ",

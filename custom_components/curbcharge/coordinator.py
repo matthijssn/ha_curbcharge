@@ -47,6 +47,7 @@ from .providers.base import (
     ProviderRateLimitError,
 )
 from .statistics import StatisticsSnapshot, calculate_statistics_snapshot
+from .stop_cost import StopCostSettings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -137,6 +138,7 @@ class CurbChargeCoordinator(DataUpdateCoordinator[dict[str, ChargingStation]]):
         ev_estimate_settings: EVEstimateSettings | None = None,
         device_trackers_enabled: bool = DEFAULT_DEVICE_TRACKERS,
         notify_on_error: bool = False,
+        stop_cost_settings: StopCostSettings | None = None,
     ) -> None:
         """Initialize the shared coordinator."""
         self.provider = provider
@@ -165,6 +167,7 @@ class CurbChargeCoordinator(DataUpdateCoordinator[dict[str, ChargingStation]]):
             else EVEstimateSettings()
         )
         self.device_trackers_enabled = device_trackers_enabled
+        self.stop_cost_settings = stop_cost_settings or StopCostSettings()
         self.notify_on_error = notify_on_error
         self.favourite_ids = {favourite.provider_id for favourite in favourites}
         self.nearby_station_ids: set[str] | None = None

@@ -803,6 +803,7 @@ def test_time_component_is_hourly_and_step_size_only_affects_billing():
         "Europe/Vilnius",
     )
     assert tariff.price_per_minute == Decimal("0.01")
+    assert tariff.charging_time_price_verified
     assert tariff.status is TariffStatus.INCOMPLETE
 
 
@@ -819,6 +820,7 @@ def test_parking_time_is_not_mislabeled_as_charging_time():
     )
     assert tariff.price_per_kwh == Decimal("0.42")
     assert tariff.price_per_minute is None
+    assert not tariff.charging_time_price_verified
     assert tariff.status is TariffStatus.INCOMPLETE
 
 

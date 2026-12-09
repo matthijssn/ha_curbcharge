@@ -208,6 +208,7 @@
       "init": {
         "title": "CurbCharge-opties",
         "menu_options": {
+          "stop_costs": "Stopkosten van favorieten",
           "general": "Algemene instellingen",
           "personalization": "Personalisatie",
           "ev_estimates": "EV-laadschattingen"
@@ -275,6 +276,31 @@
           "departure_favourite_ids": "Kies alleen opgeslagen favorieten. Het doel gebruikt je ingestelde doellading en vervangt nooit een favoriet door een andere lader. Sla favorieten eerst op bij Algemene instellingen."
         }
       },
+      "stop_costs": {
+        "title": "Stopkosten van favorieten",
+        "description": "Vergelijk opgeslagen favorieten met de EV-schattingen. Extra verblijftijd is de tijd dat de auto na het laden aangesloten blijft; parkeren omvat laden en extra verblijf. Laat de selectie leeg om uit te schakelen.",
+        "data": {
+          "favourite_ids": "Te vergelijken favorieten",
+          "extra_stay_minutes": "Extra verblijf na laden (minuten)",
+          "edit_favourite": "Prijzen van één geselecteerde favoriet bewerken (optioneel)"
+        }
+      },
+      "stop_cost_override": {
+        "title": "Eigen kosten per favoriet",
+        "description": "Prijzen voor {station}. Alle bedragen zijn inclusief belasting in de opgegeven valuta. Lege laadprijzen gebruiken brongegevens of blijven onbekend; 0 betekent expliciet gratis. Gratis parkeertijd begint bij aankomst; de respijtperiode voor bezetting begint na het laden. Tarieven worden evenredig berekend, zonder afronding op facturatieblokken.",
+        "data": {
+          "clear_overrides": "Alle eigen tarieven voor deze favoriet wissen",
+          "currency": "Valuta (bijv. EUR)",
+          "energy_price_per_kwh": "Laadpastarief per kWh",
+          "session_fee": "Starttarief",
+          "charging_price_per_minute": "Laadtarief per minuut",
+          "parking_type": "Parkeerregel",
+          "parking_price": "Parkeertarief (per stop of uur)",
+          "idle_price_per_minute": "Bezettingstarief per minuut na laden",
+          "parking_grace_minutes": "Gratis parkeertijd (minuten)",
+          "idle_grace_minutes": "Respijtperiode na laden (minuten)"
+        }
+      },
       "personalization": {
         "title": "Personalisatie",
         "data": {
@@ -312,6 +338,9 @@
       "invalid_saved_ev_estimate_settings": "De opgeslagen EV-schattingen zijn ongeldig. Controleer de sensoren, attributen en het doel en sla ze opnieuw op. Vertrekdoelen vereisen ook een tijdentiteit, opgeslagen favorieten en een niet-negatieve reisbuffer.",
       "invalid_discovery_filters": "Voer geldige filters in. Het minimumvermogen moet een eindig positief getal zijn.",
       "invalid_favourites": "Een of meer geselecteerde favorieten zijn niet meer beschikbaar. Vernieuw de opties en probeer het opnieuw.",
+      "invalid_stop_cost_settings": "Kies opgeslagen favorieten, bewerk alleen een geselecteerde favoriet en geef een eindige, niet-negatieve extra verblijftijd op.",
+      "invalid_saved_stop_cost_settings": "De opgeslagen stopkosteninstellingen zijn ongeldig. Controleer ze en sla ze opnieuw op.",
+      "invalid_stop_cost_override": "Gebruik een geldige valuta en eindige, niet-negatieve prijzen en tijden. Betaald parkeren vereist een prijs; gratis parkeertijd vereist een uurtarief en een respijtperiode na laden vereist een bezettingstarief.",
       "invalid_personalization_profile": "Voer een geldig profiel in. Vermogen en prijs moeten eindig en niet-negatief zijn, een maximumprijs vereist een valutacode van drie letters, operatorreferenties vereisen een ondersteund providerprefix en een beheerder kan niet tegelijk voorkeur en uitsluiting zijn.",
       "invalid_saved_personalization_profile": "Het opgeslagen personalisatieprofiel is ongeldig of gebruikt een niet-ondersteunde schemaversie. Controleer de velden en sla een geldig profiel op om het te vervangen."
     }
@@ -404,6 +433,14 @@
         "cee-16a-three-phase": "CEE 16 A (driefase)",
         "cee-32a-three-phase": "CEE 32 A (driefase)",
         "domestic-a": "Huishoudelijk type A (NEMA 1-15)"
+      }
+    },
+    "stop_cost_parking": {
+      "options": {
+        "unknown": "Onbekend",
+        "free": "Gratis",
+        "flat": "Per stop",
+        "per_hour": "Per uur"
       }
     },
     "personalization_connector_type": {
@@ -566,6 +603,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Laadstations met vergelijkbare prijzen in de buurt"
+      },
+      "favorite_stop_costs": {
+        "name": "Stopkosten van favorieten",
+        "state": {
+          "disabled": "Uitgeschakeld",
+          "complete": "Vergelijkbaar",
+          "incomplete": "Onvolledig",
+          "mixed_currencies": "Verschillende valuta"
+        }
       },
       "departure_goal": {
         "name": "Vertrekdoel",

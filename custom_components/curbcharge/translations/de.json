@@ -208,6 +208,7 @@
       "init": {
         "title": "CurbCharge-Optionen",
         "menu_options": {
+          "stop_costs": "Stoppkosten der Favoriten",
           "general": "Allgemeine Einstellungen",
           "personalization": "Personalisierung",
           "ev_estimates": "EV-Ladeschätzungen"
@@ -275,6 +276,31 @@
           "departure_favourite_ids": "Nur gespeicherte Favoriten auswählen. Das Ziel nutzt den eingestellten Zielladestand und ersetzt keinen Favoriten durch andere Ladepunkte. Favoriten zuerst in den allgemeinen Einstellungen speichern."
         }
       },
+      "stop_costs": {
+        "title": "Stoppkosten der Favoriten",
+        "description": "Vergleichen Sie gespeicherte Favoriten anhand der EV-Schätzungen. Die zusätzliche Standzeit ist die angeschlossene Zeit nach dem Laden; Parkzeit umfasst Laden und zusätzliche Standzeit. Eine leere Auswahl deaktiviert die Funktion.",
+        "data": {
+          "favourite_ids": "Zu vergleichende Favoriten",
+          "extra_stay_minutes": "Zusätzliche Standzeit nach dem Laden (Minuten)",
+          "edit_favourite": "Preise eines ausgewählten Favoriten bearbeiten (optional)"
+        }
+      },
+      "stop_cost_override": {
+        "title": "Eigene Kosten je Favorit",
+        "description": "Preise für {station}. Alle Beträge enthalten Steuern in der angegebenen Währung. Leere Ladepreise verwenden Quelldaten oder bleiben unbekannt; 0 bedeutet ausdrücklich kostenlos. Die kostenlose Parkzeit beginnt bei Ankunft, die Kulanzzeit für Blockiergebühren nach dem Laden. Tarife werden anteilig ohne Rundung auf Abrechnungsblöcke berechnet.",
+        "data": {
+          "clear_overrides": "Alle eigenen Tarife dieses Favoriten löschen",
+          "currency": "Währung (z. B. EUR)",
+          "energy_price_per_kwh": "Ladekartenpreis pro kWh",
+          "session_fee": "Sitzungsgebühr",
+          "charging_price_per_minute": "Ladezeitpreis pro Minute",
+          "parking_type": "Parkregel",
+          "parking_price": "Parkpreis (pro Stopp oder Stunde)",
+          "idle_price_per_minute": "Blockiergebühr pro Minute",
+          "parking_grace_minutes": "Kostenlose Parkzeit (Minuten)",
+          "idle_grace_minutes": "Kulanzzeit nach dem Laden (Minuten)"
+        }
+      },
       "personalization": {
         "title": "Personalisierung",
         "data": {
@@ -312,6 +338,9 @@
       "invalid_saved_ev_estimate_settings": "Die gespeicherten EV-Schätzeinstellungen sind ungültig. Prüfen Sie Sensoren, Attribute und Ziel und speichern Sie erneut. Abfahrtsziele benötigen außerdem eine Zeitentität, gespeicherte Favoriten und einen nicht negativen Wegpuffer.",
       "invalid_discovery_filters": "Geben Sie gültige Filter ein. Die Mindestleistung muss eine endliche positive Zahl sein.",
       "invalid_favourites": "Eine oder mehrere ausgewählte bevorzugte Ladestationen sind nicht mehr verfügbar. Aktualisieren Sie die Optionen und versuchen Sie es erneut.",
+      "invalid_stop_cost_settings": "Wählen Sie gespeicherte Favoriten, bearbeiten Sie nur einen ausgewählten Favoriten und geben Sie eine endliche, nicht negative zusätzliche Standzeit an.",
+      "invalid_saved_stop_cost_settings": "Die gespeicherten Stoppkosteneinstellungen sind ungültig. Prüfen und speichern Sie sie erneut.",
+      "invalid_stop_cost_override": "Verwenden Sie eine gültige Währung sowie endliche, nicht negative Preise und Zeiten. Kostenpflichtiges Parken benötigt einen Preis; kostenlose Parkzeit benötigt einen Stundentarif und die Kulanzzeit nach dem Laden eine Blockiergebühr.",
       "invalid_personalization_profile": "Geben Sie ein gültiges Profil ein. Leistung und Preis müssen endlich und nicht negativ sein, ein Höchstpreis benötigt einen dreistelligen Währungscode, Betreiberreferenzen benötigen ein unterstütztes Anbieterpräfix und ein Betreiber darf nicht gleichzeitig bevorzugt und ausgeschlossen sein.",
       "invalid_saved_personalization_profile": "Das gespeicherte Personalisierungsprofil ist fehlerhaft oder verwendet eine nicht unterstützte Schemaversion. Felder prüfen und ein gültiges Profil speichern, um es zu ersetzen."
     }
@@ -404,6 +433,14 @@
         "cee-16a-three-phase": "CEE 16 A (dreiphasig)",
         "cee-32a-three-phase": "CEE 32 A (dreiphasig)",
         "domestic-a": "Haushaltsstecker Typ A (NEMA 1-15)"
+      }
+    },
+    "stop_cost_parking": {
+      "options": {
+        "unknown": "Unbekannt",
+        "free": "Kostenlos",
+        "flat": "Pro Stopp",
+        "per_hour": "Pro Stunde"
       }
     },
     "personalization_connector_type": {
@@ -566,6 +603,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Ladestationen mit vergleichbaren Preisen in der Nähe"
+      },
+      "favorite_stop_costs": {
+        "name": "Stoppkosten der Favoriten",
+        "state": {
+          "disabled": "Deaktiviert",
+          "complete": "Vergleichbar",
+          "incomplete": "Unvollständig",
+          "mixed_currencies": "Verschiedene Währungen"
+        }
       },
       "departure_goal": {
         "name": "Abfahrtsziel",

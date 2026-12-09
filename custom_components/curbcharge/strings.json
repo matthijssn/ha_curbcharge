@@ -208,6 +208,7 @@
       "init": {
         "title": "CurbCharge options",
         "menu_options": {
+          "stop_costs": "Favorite stop costs",
           "general": "General settings",
           "personalization": "Personalization",
           "ev_estimates": "EV charge estimates"
@@ -275,6 +276,31 @@
           "departure_favourite_ids": "Choose saved favorites only. The goal reuses your target charge; it never substitutes another nearby charger. Save favorites under General settings first."
         }
       },
+      "stop_costs": {
+        "title": "Favorite stop costs",
+        "description": "Compare saved favorites using EV estimates. Extra stay is time left connected after charging; parking covers charging plus extra stay. Leave the selection empty to disable.",
+        "data": {
+          "favourite_ids": "Favorites to compare",
+          "extra_stay_minutes": "Extra stay after charging (minutes)",
+          "edit_favourite": "Edit prices for one selected favorite (optional)"
+        }
+      },
+      "stop_cost_override": {
+        "title": "Favorite cost overrides",
+        "description": "Prices for {station}. All amounts include tax in the entered currency. Blank charging prices use source data or stay unknown; 0 explicitly means free. Parking grace starts on arrival; idle grace starts after charging. Rates are proportional, without billing-block rounding.",
+        "data": {
+          "clear_overrides": "Clear all overrides for this favorite",
+          "currency": "Currency (e.g. EUR)",
+          "energy_price_per_kwh": "Charging-pass price per kWh",
+          "session_fee": "Session fee",
+          "charging_price_per_minute": "Charging-time price per minute",
+          "parking_type": "Parking rule",
+          "parking_price": "Parking price (per stop or hour)",
+          "idle_price_per_minute": "Idle price per minute",
+          "parking_grace_minutes": "Free parking period (minutes)",
+          "idle_grace_minutes": "Idle grace period (minutes)"
+        }
+      },
       "personalization": {
         "title": "Personalization",
         "data": {
@@ -310,6 +336,9 @@
     "error": {
       "invalid_discovery_filters": "Enter valid discovery filters. Minimum power must be a finite positive number.",
       "invalid_favourites": "One or more selected favourites are no longer available. Refresh the options and try again.",
+      "invalid_stop_cost_settings": "Choose saved favorites, edit only a selected favorite, and enter a finite non-negative extra stay.",
+      "invalid_saved_stop_cost_settings": "Saved stop-cost settings are invalid. Review and save them again.",
+      "invalid_stop_cost_override": "Use a valid currency and finite non-negative prices and durations. Paid parking needs a price; free parking time needs an hourly rule and idle grace needs an idle rate.",
       "invalid_personalization_profile": "Enter a valid profile. Power and price must be finite and nonnegative, a maximum price needs a three-letter currency, operator references need a supported provider prefix, and an operator cannot be both preferred and excluded.",
       "invalid_saved_personalization_profile": "The saved personalization profile is malformed or uses an unsupported schema version. Review the fields and save a valid profile to replace it.",
       "invalid_ev_estimate_settings": "Use state-of-charge and capacity sensors together, choose a power sensor or a positive assumed power (not both), and set a target from 0 to 100%. Departure goals also require a time entity, saved favorites, and a non-negative travel buffer.",
@@ -404,6 +433,14 @@
         "cee-16a-three-phase": "CEE 16 A (three phase)",
         "cee-32a-three-phase": "CEE 32 A (three phase)",
         "domestic-a": "Domestic A (NEMA 1-15)"
+      }
+    },
+    "stop_cost_parking": {
+      "options": {
+        "unknown": "Unknown",
+        "free": "Free",
+        "flat": "Per stop",
+        "per_hour": "Per hour"
       }
     },
     "personalization_connector_type": {
@@ -566,6 +603,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Nearby stations with comparable prices"
+      },
+      "favorite_stop_costs": {
+        "name": "Favorite stop costs",
+        "state": {
+          "disabled": "Disabled",
+          "complete": "Comparable",
+          "incomplete": "Incomplete",
+          "mixed_currencies": "Different currencies"
+        }
       },
       "departure_goal": {
         "name": "Departure goal",

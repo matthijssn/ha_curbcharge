@@ -447,6 +447,44 @@ action:
 mode: single
 ```
 
+### Compare favorite stop costs
+
+Configure **Options → Favorite stop costs** after saving favorites and EV
+inputs. The [stop-cost guide](usage.md#total-stop-costs-for-selected-favorites)
+explains pass prices, parking/idle rules, assumptions, and unknown components.
+This native card compares every selected favorite, not only Best nearby.
+Replace the example entity ID with your entry's **Favorite stop costs** sensor.
+
+```yaml
+type: markdown
+title: Favorite stop costs
+content: >-
+  {% set entity = 'sensor.your_favorite_stop_costs' %}
+  {% if states(entity) in ['unknown', 'unavailable', 'disabled'] %}
+  Stop-cost comparison is not available.
+  {% else %}
+  {% for favorite in state_attr(entity, 'favorites') or [] %}
+  - **{{ favorite.name }}**:
+    {% if favorite.status == 'complete' %}
+    {{ favorite.total }} {{ favorite.currency }}
+    {% else %}
+    incomplete ({{ favorite.reason }}); check the component breakdown.
+    {% endif %}
+  {% endfor %}
+  {% if is_state(entity, 'complete') %}
+  Cheapest estimate: {{ state_attr(entity, 'cheapest_total') }}
+  {{ state_attr(entity, 'currency') }}.
+  {% else %}
+  No cheapest comparison: some costs are unknown or currencies differ.
+  {% endif %}
+  {% endif %}
+```
+
+Automations must likewise require state `complete` before using
+`cheapest_total` or `cheapest_favorite_ids`. Do not replace unknown totals with
+zero or compare the known portion of an incomplete stop against a full total.
+The sensor does not promise availability or change recommendation ranking.
+
 ### Departure-goal reminders
 
 Configure [a departure charging goal](usage.md#departure-charging-goals) under

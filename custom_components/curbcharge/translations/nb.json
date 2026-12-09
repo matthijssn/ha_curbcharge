@@ -208,6 +208,7 @@
       "init": {
         "title": "Innstillinger for CurbCharge",
         "menu_options": {
+          "stop_costs": "Stoppkostnader for favoritter",
           "general": "Generelle innstillinger",
           "personalization": "Personlige tilpasninger",
           "ev_estimates": "Estimater for elbillading"
@@ -275,6 +276,31 @@
           "departure_favourite_ids": "Velg lagrede favoritter. Målet gjenbruker ønsket ladenivå og erstatter aldri en favoritt med en annen lader. Lagre favoritter under generelle innstillinger først."
         }
       },
+      "stop_costs": {
+        "title": "Stoppkostnader for favoritter",
+        "description": "Sammenlign lagrede favoritter med elbilestimatene. Ekstra opphold er tiden bilen står tilkoblet etter lading; parkering omfatter lading og ekstra opphold. La utvalget være tomt for å deaktivere.",
+        "data": {
+          "favourite_ids": "Favoritter å sammenligne",
+          "extra_stay_minutes": "Ekstra opphold etter lading (minutter)",
+          "edit_favourite": "Rediger priser for én valgt favoritt (valgfritt)"
+        }
+      },
+      "stop_cost_override": {
+        "title": "Egne priser per favoritt",
+        "description": "Priser for {station}. Alle beløp inkluderer avgifter i angitt valuta. Tomme ladepriser bruker kildedata eller forblir ukjente; 0 betyr uttrykkelig gratis. Gratis parkeringstid starter ved ankomst, fristen for sperregebyr etter lading. Prisene beregnes forholdsmessig uten avrunding til faktureringsintervaller.",
+        "data": {
+          "clear_overrides": "Fjern alle egne priser for denne favoritten",
+          "currency": "Valuta (f.eks. EUR)",
+          "energy_price_per_kwh": "Ladekortpris per kWh",
+          "session_fee": "Startgebyr",
+          "charging_price_per_minute": "Pris per minutt lading",
+          "parking_type": "Parkeringsregel",
+          "parking_price": "Parkeringspris (per stopp eller time)",
+          "idle_price_per_minute": "Sperregebyr per minutt etter lading",
+          "parking_grace_minutes": "Gratis parkeringstid (minutter)",
+          "idle_grace_minutes": "Gebyrfri tid etter lading (minutter)"
+        }
+      },
       "personalization": {
         "title": "Personlige tilpasninger",
         "data": {
@@ -312,6 +338,9 @@
       "invalid_saved_ev_estimate_settings": "De lagrede EV-estimatinnstillingene er ugyldige. Kontroller sensorer, attributter og mål, og lagre på nytt. Avreisemål krever også en tidsentitet, lagrede favoritter og en ikke-negativ reisebuffer.",
       "invalid_discovery_filters": "Skriv inn gyldige filtre. Minste effekt må være et endelig, positivt tall.",
       "invalid_favourites": "Én eller flere valgte favoritter er ikke lenger tilgjengelige. Oppdater innstillingene og prøv igjen.",
+      "invalid_stop_cost_settings": "Velg lagrede favoritter, rediger bare en valgt favoritt og angi et endelig, ikke-negativt ekstra opphold.",
+      "invalid_saved_stop_cost_settings": "Lagrede stoppkostnadsinnstillinger er ugyldige. Kontroller og lagre dem på nytt.",
+      "invalid_stop_cost_override": "Bruk gyldig valuta og endelige, ikke-negative priser og tider. Betalt parkering krever en pris; gratis parkeringstid krever en timepris og gebyrfri tid etter lading krever et sperregebyr.",
       "invalid_personalization_profile": "Skriv inn en gyldig profil. Effekt og pris må være endelige og ikke-negative. En høyeste pris krever en valutakode med tre bokstaver, operatørreferanser krever et støttet leverandørprefiks, og en operatør kan ikke være både foretrukket og utelukket.",
       "invalid_saved_personalization_profile": "Den lagrede profilen for personlige tilpasninger er feilformatert eller bruker en skjemaversjon som ikke støttes. Kontroller feltene og lagre en gyldig profil for å erstatte den."
     }
@@ -404,6 +433,14 @@
         "cee-16a-three-phase": "CEE 16 A (trefase)",
         "cee-32a-three-phase": "CEE 32 A (trefase)",
         "domestic-a": "Husholdningskontakt A (NEMA 1-15)"
+      }
+    },
+    "stop_cost_parking": {
+      "options": {
+        "unknown": "Ukjent",
+        "free": "Gratis",
+        "flat": "Per stopp",
+        "per_hour": "Per time"
       }
     },
     "personalization_connector_type": {
@@ -566,6 +603,15 @@
       },
       "nearby_comparable_price_station_count": {
         "name": "Ladestasjoner med sammenlignbare priser i nærheten"
+      },
+      "favorite_stop_costs": {
+        "name": "Stoppkostnader for favoritter",
+        "state": {
+          "disabled": "Deaktivert",
+          "complete": "Sammenlignbar",
+          "incomplete": "Ufullstendig",
+          "mixed_currencies": "Ulike valutaer"
+        }
       },
       "departure_goal": {
         "name": "Avreisemål",

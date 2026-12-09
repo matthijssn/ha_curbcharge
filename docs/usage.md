@@ -529,6 +529,120 @@ changes and regular CurbCharge refreshes; missing or invalid inputs and no
 current recommendation produce unknown values, while a failed provider refresh
 makes the entities unavailable.
 
+### Total stop costs for selected favorites
+
+**Options → Favorite stop costs** is a separate, opt-in comparison. First save
+favorites under **General settings** and configure vehicle inputs under
+**EV charge estimates**. Select the favorites to compare and the expected
+extra minutes left **connected after charging** (default 0). Parking covers
+charging plus this extra stay. No active session or move-car reminder is needed.
+An empty selection disables comparison; existing entries need no migration.
+
+To enter personal prices, choose one selected favorite in **Edit prices** and
+submit. Enter a supported currency code, such as `EUR`, and gross prices
+including taxes. Repeat for another favorite as needed. Rules belong to the
+stable station ID within this provider/configuration entry, not its display
+name, operator, or current Best nearby recommendation.
+
+- A charging-pass price replaces **only** the energy rate. Session and
+  charging-time fees remain separate: a pass rate does not imply they are free.
+- Blank charging prices restore the source-derived price, or unknown if it
+  cannot be established. `0` explicitly confirms a free component.
+- Parking can be unknown, explicitly free, a flat amount per stop, or a
+  proportional hourly rate with an initial free period. Enter a parking price
+  only for flat/hourly rules; a free period requires an hourly rule.
+- An idle rate is per minute after charging ends. Its grace period requires
+  an explicit idle rate. Unknown idle fees are not zero: they are only
+  **not applicable** when the assumed billable idle duration is zero.
+- **Clear all overrides** restores source-derived/unknown behavior for that
+  favorite. Unselecting a favorite disables its comparison but retains its
+  saved rules for reuse. Changing general, EV, or personalization options
+  preserves the rules.
+
+All prices and durations must be finite and non-negative. Currency codes are
+validated against Home Assistant's supported currencies. There is no currency
+conversion, country-default currency, or default parking/idle tariff.
+
+#### Formulas and assumptions
+
+Every selected favorite uses the same current battery-to-target energy `E`
+and vehicle/assumed power as the existing EV estimates:
+
+- `E = usable_capacity_kWh × max(target_SOC − current_SOC, 0) / 100`.
+- Charging minutes `D = 60 × E / vehicle_power_kW`; `D = 0` when `E = 0`.
+  Charger maximum power is not used. Invalid inputs never fall back to another
+  power source.
+- Extra connected stay is `X`; parked minutes are `D + X`.
+
+| Component | Estimated amount |
+| --- | --- |
+| Energy | `E × gross price per kWh` |
+| Session | One session fee if `E > 0`; otherwise not applicable |
+| Charging time | `D × gross charging-time price per minute` |
+| Parking | Explicitly free: `0`; flat: one fee for a nonzero parked duration; hourly: `max(D + X − free_parking_minutes, 0) × hourly_price / 60` |
+| Idle | `max(X − idle_grace_minutes, 0) × idle_price_per_minute` |
+
+These are **proportional planning estimates, not invoices**. Charging losses,
+charging-curve variation, queues, billing-block rounding, minimum/maximum
+bills, calendar-based parking rules, and tiered prices are not modelled.
+Only use overrides that fit the stated model; otherwise leave the affected
+component unknown. `complete` means all five modelled components are known
+under these assumptions, not that the eventual bill is guaranteed.
+
+The **Favorite stop costs** sensor exposes `favorites`, with each station's
+ID, provider, name, `status`, `reason`, `total`, `currency`, `components`,
+`unknown_components`, configured `overrides`, and `provider_tariff_source`.
+Each component reports `known`, `not_applicable`, or `unknown`, its amount and
+currency, source (`provider`, `user_override`, `assumption`, or `unknown`),
+reason, and the applied override field. A known zero differs from an unknown
+amount. Unknown applicable components retain the known breakdown but leave the
+total empty. Mixed currencies within a stop also leave its total empty.
+
+The sensor state / `comparison_status` is:
+
+- `disabled`: no favorites selected.
+- `complete`: every selected favorite has a complete total in the same
+  currency. `cheapest_total` and `cheapest_favorite_ids` identify the cheapest
+  estimated stop; equal totals include all tied IDs.
+- `incomplete`: at least one favorite has unknown components, invalid vehicle
+  inputs, or missing/stale/no-longer-saved station data. No cheapest claim is
+  made, even when another favorite has a complete total.
+- `mixed_currencies`: complete favorite totals use different currencies;
+  no cheapest claim is made.
+
+Attributes include the shared required kWh, charging minutes, extra stay, and
+explicit assumptions. Vehicle changes update estimates without a provider
+request. A failed provider refresh makes the entity unavailable. Availability
+and recommendation filters do not select or rank these cost results: a cheap
+estimate is not a claim that a connector is free, compatible, or reservable.
+The existing **Estimated charging cost** state, attributes, unique ID, provider
+prices, and recommendation ranking are unchanged. Personal rules are redacted
+from diagnostics. See the [native comparison card](dashboards-and-automations.md#compare-favorite-stop-costs).
+
+#### Verified source limitations
+
+Checked against the published contracts and current adapters on 2026-12-08:
+
+| Provider | Structured fee findings and stop-cost use |
+| --- | --- |
+| NDW DOT-NL | [OCPI tariffs](https://github.com/ocpi/ocpi/blob/2.2.1/mod_tariffs.asciidoc#tariffdimensiontype-enum) distinguish `TIME` (actively charging) from `PARKING_TIME` (connected but not charging). Both prices are hourly; `step_size` is billing granularity in seconds, **not** the price denominator. NDW's normalized charging-time rate correctly divides the gross hourly price by 60 and is usable for this proportional estimate. |
+| Via Lietuva | Its [OCPI source](provider-research/lithuania.md#tariffs-and-exact-links) also supplies `ENERGY`, `FLAT`, `TIME`, and `PARKING_TIME`. Its normalized `TIME` uses hourly price / 60. Tariffs with unmodelled parking-time components remain incomplete and are not used as complete source tariffs. |
+| Finland AFIR | The [published OpenAPI schema](https://afir.digitraffic.fi/swagger/openapi.json) includes `TIME`, `PARKING_TIME`, and `CONGESTION_TIME`, but does not describe their price units there. The current adapter divides time prices by `stepSize` before converting to minutes; that is not the general OCPI hourly-price rule. Nonzero normalized time rates are therefore **not reused** by this view; supply an explicit charging-time override. |
+| Switzerland | The [SFOE contract](https://github.com/SFOE/ichtankestrom_Documentation/blob/main/How%20to%20query%20ich%20tanke%20strom.md) uses OCPI tariffs. Its current adapter also divides time prices by the billing step. Nonzero normalized time rates are not reused here; an explicit charging-time override is needed. |
+| Belgium | The [DATEX II documentation](https://developers.eco-movement.com/v5/docs/belgium-datex-ii) documents ad-hoc prices and tax treatment. The adapter retains per-kWh, flat, and per-minute prices, but the published page does not establish whether that minute price covers only active charging or all connected time. Nonzero minute prices therefore remain unknown in this view without an override. |
+| NOBIL Norway/Sweden, AFDC US, Chargy Luxembourg, Open Charge Map | The current adapters provide no normalized numeric tariffs. Free-text pricing, where present, is not parsed. Supply explicit personal prices or keep the components unknown. |
+
+Structured OCPI `PARKING_TIME` is an **idle/connected-time charge**, not a
+municipal or car-park parking fee for the whole visit. Current normalized
+tariffs do not retain usable parking/idle rules or grace periods, including
+OCPI restrictions. This view therefore requires explicit parking/idle rules;
+it never charges a generic minute rate again as parking or infers free fees
+from an absent field. Even a missing source session/time amount remains
+unknown until explicitly confirmed with an override. The provider adapters
+mark verified active-charging rates in normalized metadata, so this comparison
+does not depend on provider IDs. Existing normalized prices are unchanged;
+no extra requests or scraping are introduced.
+
 ### Departure charging goals
 
 For public-charging trips, **Options → EV estimates** also offers an optional

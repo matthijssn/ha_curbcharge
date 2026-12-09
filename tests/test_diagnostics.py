@@ -21,6 +21,7 @@ from custom_components.curbcharge.const import (
     CONF_PERSONALIZATION,
     CONF_PROVIDER,
     CONF_SEARCH_RADIUS,
+    CONF_STOP_COSTS,
     DOMAIN,
     LOCATION_ENTITY,
     LOCATION_MANUAL,
@@ -118,12 +119,18 @@ async def test_diagnostics_redact_coordinates_and_addresses(
             CONF_LONGITUDE: 5.654321,
             CONF_API_TOKEN: "diagnostic-secret-token",
             CONF_ENTRY_NAME: "Private entry name in data",
+            CONF_STOP_COSTS: {
+                "overrides": {"private-stop-cost-data": {"session_fee": "1.234567"}}
+            },
             "provider_credentials": {
                 CONF_API_TOKEN: "nested-data-secret-token",
             },
         },
         options={
             CONF_API_TOKEN: "options-secret-token",
+            CONF_STOP_COSTS: {
+                "overrides": {"private-stop-cost-options": {"session_fee": "9.876543"}}
+            },
             CONF_EV_ESTIMATES: {
                 "departure_entity": "input_datetime.private_schedule",
                 "departure_buffer_minutes": 17,
@@ -148,6 +155,11 @@ async def test_diagnostics_redact_coordinates_and_addresses(
     assert "private_schedule" not in serialized
     assert "private-opted-in-favorite" not in serialized
     assert diagnostics["options"][CONF_EV_ESTIMATES] == "**REDACTED**"
+    assert diagnostics["entry_data"][CONF_STOP_COSTS] == "**REDACTED**"
+    assert diagnostics["options"][CONF_STOP_COSTS] == "**REDACTED**"
+    assert "private-stop-cost" not in serialized
+    assert "1.234567" not in serialized
+    assert "9.876543" not in serialized
     assert "Teststraat 1" not in serialized
     assert "google.com/maps/dir" not in serialized
     assert "maps.apple.com/directions" not in serialized

@@ -750,6 +750,8 @@ class ChargingTariff:
     tariff_id: str | None = None
     tariff_type: str | None = None
     status: TariffStatus | None = None
+    # Verified gross per-minute price for active charging, excluding idle time.
+    charging_time_price_verified: bool = False
 
     @property
     def effective_status(self) -> TariffStatus:
