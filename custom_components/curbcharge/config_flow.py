@@ -331,7 +331,10 @@ def _discovery_filter_fields(
                 translation_key="ndw_connector_type",
             )
         ),
-        vol.Optional(CONF_MIN_POWER_KW, default=settings.minimum_power_kw): vol.Any(
+        vol.Optional(
+            CONF_MIN_POWER_KW,
+            description={"suggested_value": settings.minimum_power_kw},
+        ): vol.Any(
             None,
             vol.All(
                 selector.NumberSelector(
@@ -480,7 +483,7 @@ def personalization_schema(profile: PersonalizationProfile) -> FlowSchema:
             ),
             vol.Optional(
                 CONF_PERSONALIZATION_MIN_POWER_KW,
-                default=profile.minimum_power_kw,
+                description={"suggested_value": profile.minimum_power_kw},
             ): vol.Any(
                 None,
                 selector.NumberSelector(
@@ -586,30 +589,40 @@ def ev_estimates_schema(
     favourite_options: list[selector.SelectOptionDict] | None = None,
 ) -> FlowSchema:
     """Return the editable vehicle inputs for native charge estimates."""
+    # Cleared optional fields are omitted on submit; a default would restore them.
     return vol.Schema(
         {
-            vol.Optional(CONF_EV_SOC_ENTITY, default=settings.soc_entity): vol.Any(
-                None,
-                selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
-            ),
             vol.Optional(
-                CONF_EV_SOC_ATTRIBUTE, default=settings.soc_attribute
-            ): vol.Any(None, selector.TextSelector()),
-            vol.Optional(
-                CONF_EV_CAPACITY_ENTITY, default=settings.capacity_entity
+                CONF_EV_SOC_ENTITY, description={"suggested_value": settings.soc_entity}
             ): vol.Any(
                 None,
                 selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
             ),
             vol.Optional(
-                CONF_EV_CAPACITY_ATTRIBUTE, default=settings.capacity_attribute
+                CONF_EV_SOC_ATTRIBUTE,
+                description={"suggested_value": settings.soc_attribute},
             ): vol.Any(None, selector.TextSelector()),
-            vol.Optional(CONF_EV_POWER_ENTITY, default=settings.power_entity): vol.Any(
+            vol.Optional(
+                CONF_EV_CAPACITY_ENTITY,
+                description={"suggested_value": settings.capacity_entity},
+            ): vol.Any(
                 None,
                 selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
             ),
             vol.Optional(
-                CONF_EV_POWER_ATTRIBUTE, default=settings.power_attribute
+                CONF_EV_CAPACITY_ATTRIBUTE,
+                description={"suggested_value": settings.capacity_attribute},
+            ): vol.Any(None, selector.TextSelector()),
+            vol.Optional(
+                CONF_EV_POWER_ENTITY,
+                description={"suggested_value": settings.power_entity},
+            ): vol.Any(
+                None,
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+            ),
+            vol.Optional(
+                CONF_EV_POWER_ATTRIBUTE,
+                description={"suggested_value": settings.power_attribute},
             ): vol.Any(None, selector.TextSelector()),
             vol.Required(
                 CONF_EV_TARGET_SOC, default=settings.target_soc
@@ -622,7 +635,8 @@ def ev_estimates_schema(
                 )
             ),
             vol.Optional(
-                CONF_EV_ASSUMED_POWER_KW, default=settings.assumed_power_kw
+                CONF_EV_ASSUMED_POWER_KW,
+                description={"suggested_value": settings.assumed_power_kw},
             ): vol.Any(
                 None,
                 selector.NumberSelector(
@@ -634,7 +648,8 @@ def ev_estimates_schema(
                 ),
             ),
             vol.Optional(
-                CONF_EV_DEPARTURE_ENTITY, default=settings.departure_entity
+                CONF_EV_DEPARTURE_ENTITY,
+                description={"suggested_value": settings.departure_entity},
             ): vol.Any(
                 None,
                 selector.EntitySelector(
@@ -726,13 +741,13 @@ def stop_cost_override_schema(rule: StopCostOverride) -> FlowSchema:
     defaults = rule.as_config()
     fields: dict[Any, Any] = {
         vol.Required("clear_overrides", default=False): selector.BooleanSelector(),
-        vol.Optional("currency", default=rule.currency): vol.Any(
-            None, selector.TextSelector()
+        vol.Optional("currency", description={"suggested_value": rule.currency}): (
+            vol.Any(None, selector.TextSelector())
         ),
     }
     for key in ("energy_price_per_kwh", "session_fee", "charging_price_per_minute"):
-        fields[vol.Optional(key, default=defaults[key])] = vol.Any(
-            None, selector.TextSelector()
+        fields[vol.Optional(key, description={"suggested_value": defaults[key]})] = (
+            vol.Any(None, selector.TextSelector())
         )
     fields[vol.Required("parking_type", default=rule.parking_type)] = (
         selector.SelectSelector(
@@ -743,8 +758,8 @@ def stop_cost_override_schema(rule: StopCostOverride) -> FlowSchema:
         )
     )
     for key in ("parking_price", "idle_price_per_minute"):
-        fields[vol.Optional(key, default=defaults[key])] = vol.Any(
-            None, selector.TextSelector()
+        fields[vol.Optional(key, description={"suggested_value": defaults[key]})] = (
+            vol.Any(None, selector.TextSelector())
         )
     for key in ("parking_grace_minutes", "idle_grace_minutes"):
         fields[vol.Required(key, default=defaults[key])] = selector.NumberSelector(
