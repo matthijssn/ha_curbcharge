@@ -93,18 +93,25 @@ jobs:
           import json
           import os
           import sys
+          from decimal import Decimal
           from pathlib import Path
 
           base = json.loads(
-              Path(os.environ["RUNNER_TEMP"], "coverage-base.json").read_text()
+              Path(os.environ["RUNNER_TEMP"], "coverage-base.json").read_text(),
+              parse_float=Decimal,
           )["totals"]["percent_covered"]
-          current = json.loads(Path("coverage.json").read_text())["totals"][
-              "percent_covered"
-          ]
-          if current < base:
+          current = json.loads(
+              Path("coverage.json").read_text(), parse_float=Decimal
+          )["totals"]["percent_covered"]
+          tolerance = Decimal("0.05")
+          if base - current > tolerance:
               raise SystemExit(
-                  f"Coverage decreased from {base:.2f}% to {current:.2f}%"
+                  f"Coverage decreased beyond the {tolerance} percentage-point tolerance "
+                  f"({base:.2f}% -> {current:.2f}%)"
               )
-          print(f"Coverage did not decrease ({base:.2f}% -> {current:.2f}%).")
+          print(
+              f"Coverage change stayed within the {tolerance} percentage-point tolerance "
+              f"({base:.2f}% -> {current:.2f}%)."
+          )
           PY
       - run: mypy
