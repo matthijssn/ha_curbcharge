@@ -167,8 +167,12 @@ post-release verifier, which downloads and validates the attached asset. The
 existing manual version-preparation job remains separately write-enabled to
 push its reviewed manifest branch; tag artifact creation uses read-only
 permissions, and only the draft-release job needs write permission.
-The draft-release step selects its repository through `GH_REPO`, so it can
-promote the validated artifact without checking out or rebuilding the source.
+The draft-release step checks out the tag to find the previous release range,
+selects its repository through `GH_REPO`, and reuses the validated ZIP without
+rebuilding it. New draft notes prepend a thank-you section for human PR authors
+other than the repository owner whose merge commits are in the release range;
+entries include PR titles and link their PRs and closing issues. Existing
+drafts remain unchanged on retries.
 
 The HACS ZIP settings are versioned with the selected release. Earlier source
 releases remain unchanged and have no custom ZIP asset; the first release whose

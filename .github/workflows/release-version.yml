@@ -95,7 +95,14 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      pull-requests: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Download validated release ZIP
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -106,6 +113,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
           RELEASE_TAG: ${{ github.ref_name }}
           ZIP_PATH: ${{ runner.temp }}/release-artifact/curbcharge.zip
         run: |
@@ -128,11 +136,36 @@ jobs:
             fi
           else
             version="${RELEASE_TAG#v}"
+            previous_tag="$(
+              git describe --tags --abbrev=0 --match 'v[0-9]*' \
+                "${RELEASE_TAG}^" 2>/dev/null || true
+            )"
+            if [[ -n "$previous_tag" ]]; then
+              git rev-list "$previous_tag..$RELEASE_TAG"
+            else
+              git rev-list "$RELEASE_TAG"
+            fi > "$RUNNER_TEMP/release-commits.txt"
+            # ponytail: gh lists at most 1,000 PRs; use GraphQL pagination if release volume exceeds that.
+            gh pr list --repo "$GH_REPO" --state merged --limit 1000 \
+              --json author,closingIssuesReferences,mergeCommit,number,title,url \
+              > "$RUNNER_TEMP/release-pull-requests.json"
+            python3 scripts/release_contributors.py \
+              --pull-requests "$RUNNER_TEMP/release-pull-requests.json" \
+              --release-commits "$RUNNER_TEMP/release-commits.txt" \
+              --exclude-author "$REPOSITORY_OWNER" \
+              --output "$RUNNER_TEMP/contributor-notes.md"
+            notes_args=(--generate-notes)
+            if [[ -n "$previous_tag" ]]; then
+              notes_args+=(--notes-start-tag "$previous_tag")
+            fi
+            if [[ -s "$RUNNER_TEMP/contributor-notes.md" ]]; then
+              notes_args+=(--notes "$(cat "$RUNNER_TEMP/contributor-notes.md")")
+            fi
             gh release create "$RELEASE_TAG" "$ZIP_PATH" \
               --draft \
               --verify-tag \
               --title "CurbCharge $version" \
-              --generate-notes
+              "${notes_args[@]}"
           fi
           echo "Draft release $RELEASE_TAG contains the validated curbcharge.zip."
 
