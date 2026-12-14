@@ -154,11 +154,11 @@ async def test_connector_filters_run_before_cap_and_tariff_lookup(
 
     session = FakeSession([FakeResponse(payload)])
     provider = NdwDotNlProvider(session)
-    tariff_requests: list[set[str]] = []
+    tariff_requests: list[set[tuple[str, str]]] = []
 
     async def capture_tariff_requests(
-        tariff_ids: set[str],
-    ) -> dict[str, ChargingTariff | None]:
+        tariff_ids: set[tuple[str, str]],
+    ) -> dict[tuple[str, str], ChargingTariff | None]:
         tariff_requests.append(set(tariff_ids))
         return {}
 
@@ -176,7 +176,7 @@ async def test_connector_filters_run_before_cap_and_tariff_lookup(
     )
 
     assert [station.provider_id for station in result.nearby] == ["NL-TEST-002"]
-    assert tariff_requests == [{"selected-tariff"}]
+    assert tariff_requests == [{("TEST", "selected-tariff")}]
     assert len(session.requests) == 1
 
 
@@ -880,14 +880,15 @@ async def test_tariff_refresh_runs_in_executor_and_refreshes_cached_tariffs(
     parse_tariff_feed = ndw_nl._parse_tariff_feed
 
     def record_parser_thread(
-        body: bytes, lookup_ids: set[str], now: datetime
-    ) -> dict[str, ChargingTariff | None]:
+        body: bytes, lookup_ids: set[tuple[str, str]], now: datetime
+    ) -> dict[tuple[str, str], ChargingTariff | None]:
         parser_threads.append(threading.get_ident())
         return parse_tariff_feed(body, lookup_ids, now)
 
     monkeypatch.setattr(ndw_nl, "_parse_tariff_feed", record_parser_thread)
     records = [
         {
+            "party_id": "TEST",
             "id": tariff_id,
             "currency": "EUR",
             "elements": [
@@ -909,16 +910,18 @@ async def test_tariff_refresh_runs_in_executor_and_refreshes_cached_tariffs(
     body = gzip.compress(json.dumps(records).encode())
     provider = NdwDotNlProvider(FakeSession([FakeResponse(body, raw=True)]))
     provider._tariff_cache = {
-        "old": ChargingTariff("EUR", Decimal("0.121"), None, None, None, "NDW DOT-NL")
+        ("TEST", "old"): ChargingTariff(
+            "EUR", Decimal("0.121"), None, None, None, "NDW DOT-NL"
+        )
     }
-    provider._cached_tariff_ids = {"old"}
+    provider._cached_tariff_ids = {("TEST", "old")}
     provider._tariff_cache_updated = datetime.now(UTC)
 
-    tariffs = await provider._async_get_tariffs({"new"})
+    tariffs = await provider._async_get_tariffs({("TEST", "new")})
 
-    assert tariffs["new"] is not None
-    assert tariffs["new"].price_per_kwh == Decimal("0.605")
-    assert provider._tariff_cache["old"].price_per_kwh == Decimal("0.484")
+    assert tariffs[("TEST", "new")] is not None
+    assert tariffs[("TEST", "new")].price_per_kwh == Decimal("0.605")
+    assert provider._tariff_cache[("TEST", "old")].price_per_kwh == Decimal("0.484")
     assert parser_threads and parser_threads[0] != threading.get_ident()
 
 
@@ -929,8 +932,10 @@ def test_mixed_currency_tariffs_are_not_combined(sample_stations):
     connector = replace(station.connectors[0], tariff_ids=("eur", "usd"))
     station = replace(station, connectors=(connector,))
     tariffs = {
-        "eur": ChargingTariff("EUR", Decimal("0.2"), None, None, None, "NDW"),
-        "usd": ChargingTariff("USD", Decimal("0.18"), None, None, None, "NDW"),
+        ("TEST", "eur"): ChargingTariff("EUR", Decimal("0.2"), None, None, None, "NDW"),
+        ("TEST", "usd"): ChargingTariff(
+            "USD", Decimal("0.18"), None, None, None, "NDW"
+        ),
     }
 
     assert _with_station_tariff(station, tariffs).tariff is None
@@ -1278,37 +1283,81 @@ def test_tariff_parser_rejects_invalid_restriction_dates(invalid_date):
 async def test_tariff_cache_avoids_refetch_and_preserves_unknown_prices(caplog):
     cached = ChargingTariff("EUR", Decimal("0.2"), None, None, None, "NDW")
     provider = NdwDotNlProvider(FakeSession([]))
-    provider._tariff_cache = {"cached": cached}
-    provider._cached_tariff_ids = {"cached"}
+    provider._tariff_cache = {("TEST", "cached"): cached}
+    provider._cached_tariff_ids = {("TEST", "cached")}
     provider._tariff_cache_updated = datetime.now(UTC)
 
-    assert await provider._async_get_tariffs({"cached"}) == {"cached": cached}
+    assert await provider._async_get_tariffs({("TEST", "cached")}) == {
+        ("TEST", "cached"): cached
+    }
     assert provider._session.requests == []
 
     missing_provider = NdwDotNlProvider(
         FakeSession([FakeResponse(gzip.compress(b"[]"), raw=True)])
     )
     with caplog.at_level(logging.WARNING):
-        assert await missing_provider._async_get_tariffs({"missing"}) == {
-            "missing": None
+        assert await missing_provider._async_get_tariffs({("TEST", "missing")}) == {
+            ("TEST", "missing"): None
         }
     assert "prices are unknown" in caplog.text
 
 
 @pytest.mark.asyncio
-async def test_tariff_feed_rejects_invalid_gzip_json_records_and_duplicates():
-    duplicate = {"id": "wanted", "currency": "EUR", "elements": []}
+async def test_tariff_feed_rejects_invalid_gzip_json_and_records():
     bodies = (
         b"not gzip",
         gzip.compress(b"{"),
         gzip.compress(b"{}"),
         gzip.compress(b"[null]"),
-        gzip.compress(json.dumps([duplicate, duplicate]).encode()),
     )
     for body in bodies:
         provider = NdwDotNlProvider(FakeSession([FakeResponse(body, raw=True)]))
         with pytest.raises(InvalidProviderResponseError):
-            await provider._async_get_tariffs({"wanted"})
+            await provider._async_get_tariffs({("TEST", "wanted")})
+
+
+@pytest.mark.asyncio
+async def test_tariff_feed_scopes_by_party_id_and_keeps_latest_duplicate():
+    def _record(party_id: str, price: float, last_updated: str) -> dict[str, object]:
+        return {
+            "party_id": party_id,
+            "id": "shared",
+            "currency": "EUR",
+            "last_updated": last_updated,
+            "elements": [
+                {
+                    "restrictions": None,
+                    "price_components": [
+                        {
+                            "type": "ENERGY",
+                            "price": price,
+                            "vat": 21.0,
+                            "step_size": 1,
+                        }
+                    ],
+                }
+            ],
+        }
+
+    body = gzip.compress(
+        json.dumps(
+            [
+                _record("CPO1", 0.2, "2026-01-01T00:00:00Z"),
+                _record("CPO1", 0.3, "2026-02-01T00:00:00Z"),
+                _record("CPO1", 0.1, "2026-01-15T00:00:00Z"),
+                _record("CPO2", 0.5, "2026-01-15T00:00:00Z"),
+            ]
+        ).encode()
+    )
+    provider = NdwDotNlProvider(FakeSession([FakeResponse(body, raw=True)]))
+    tariffs = await provider._async_get_tariffs(
+        {("CPO1", "shared"), ("CPO2", "shared")}
+    )
+
+    assert tariffs[("CPO1", "shared")] is not None
+    assert tariffs[("CPO1", "shared")].price_per_kwh == Decimal("0.363")
+    assert tariffs[("CPO2", "shared")] is not None
+    assert tariffs[("CPO2", "shared")].price_per_kwh == Decimal("0.605")
 
 
 def test_with_station_tariff_attaches_only_a_complete_matching_price(sample_stations):
@@ -1333,12 +1382,12 @@ def test_with_station_tariff_attaches_only_a_complete_matching_price(sample_stat
     connector = replace(station.connectors[0], tariff_ids=("known",))
     station = replace(station, connectors=(connector,))
     tariff = ChargingTariff("EUR", Decimal("0.2"), None, None, None, "NDW")
-    resolved = _with_station_tariff(station, {"known": tariff})
+    resolved = _with_station_tariff(station, {("TEST", "known"): tariff})
     assert resolved.tariff == tariff
     assert resolved.tariff_status is TariffStatus.AVAILABLE
     assert resolved.connectors[0].tariffs == (tariff,)
 
-    unresolved = _with_station_tariff(station, {"known": None})
+    unresolved = _with_station_tariff(station, {("TEST", "known"): None})
     assert unresolved.tariff is None
     assert unresolved.tariff_status is TariffStatus.MISSING
 
@@ -1349,8 +1398,12 @@ def test_station_tariff_remains_unknown_when_connector_groups_differ(sample_stat
     second = replace(station.connectors[1], tariff_ids=("second",))
     station = replace(station, connectors=(first, second))
     tariffs = {
-        "first": ChargingTariff("EUR", Decimal("0.2"), None, None, None, "NDW"),
-        "second": ChargingTariff("EUR", Decimal("0.3"), None, None, None, "NDW"),
+        ("TEST", "first"): ChargingTariff(
+            "EUR", Decimal("0.2"), None, None, None, "NDW"
+        ),
+        ("TEST", "second"): ChargingTariff(
+            "EUR", Decimal("0.3"), None, None, None, "NDW"
+        ),
     }
 
     resolved = _with_station_tariff(station, tariffs)
@@ -1372,7 +1425,7 @@ def test_connector_tariff_status_preserves_unresolved_reason(sample_stations, st
     station = replace(station, connectors=(connector,))
     tariff = ChargingTariff("EUR", None, None, None, None, "NDW DOT-NL", status=status)
 
-    resolved = _with_station_tariff(station, {"restricted": tariff})
+    resolved = _with_station_tariff(station, {("TEST", "restricted"): tariff})
 
     assert resolved.tariff is None
     assert resolved.tariff_status is status
@@ -1384,8 +1437,12 @@ def test_connector_with_conflicting_tariffs_is_ambiguous(sample_stations):
     connector = replace(station.connectors[0], tariff_ids=("first", "second"))
     station = replace(station, connectors=(connector,))
     tariffs = {
-        "first": ChargingTariff("EUR", Decimal("0.2"), None, None, None, "NDW"),
-        "second": ChargingTariff("EUR", Decimal("0.3"), None, None, None, "NDW"),
+        ("TEST", "first"): ChargingTariff(
+            "EUR", Decimal("0.2"), None, None, None, "NDW"
+        ),
+        ("TEST", "second"): ChargingTariff(
+            "EUR", Decimal("0.3"), None, None, None, "NDW"
+        ),
     }
 
     resolved = _with_station_tariff(station, tariffs)

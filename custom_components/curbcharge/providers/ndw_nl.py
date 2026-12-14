@@ -164,8 +164,8 @@ class NdwDotNlProvider(BaseChargingProvider):
         """Initialize the provider with Home Assistant's shared session."""
         self._session = session
         self._request_limiter = request_limiter or NdwRequestLimiter()
-        self._tariff_cache: dict[str, ChargingTariff | None] = {}
-        self._cached_tariff_ids: set[str] = set()
+        self._tariff_cache: dict[tuple[str, str], ChargingTariff | None] = {}
+        self._cached_tariff_ids: set[tuple[str, str]] = set()
         self._tariff_cache_updated: datetime | None = None
 
     @property
@@ -253,8 +253,9 @@ class NdwDotNlProvider(BaseChargingProvider):
                 favourite_stations[favourite.provider_id] = station
 
         tariff_ids = {
-            tariff_id
+            (station.operator_id, tariff_id)
             for station in (*nearby, *favourite_stations.values())
+            if station.operator_id is not None
             for connector in station.connectors
             for tariff_id in connector.tariff_ids
         }
@@ -333,8 +334,8 @@ class NdwDotNlProvider(BaseChargingProvider):
         return features
 
     async def _async_get_tariffs(
-        self, tariff_ids: set[str]
-    ) -> dict[str, ChargingTariff | None]:
+        self, tariff_ids: set[tuple[str, str]]
+    ) -> dict[tuple[str, str], ChargingTariff | None]:
         """Fetch the country-wide OCPI tariff file only when needed."""
         if not tariff_ids:
             return {}
@@ -736,8 +737,8 @@ def _parse_tariff(
 
 
 def _parse_tariff_feed(
-    body: bytes, lookup_ids: set[str], now: datetime
-) -> dict[str, ChargingTariff | None]:
+    body: bytes, lookup_ids: set[tuple[str, str]], now: datetime
+) -> dict[tuple[str, str], ChargingTariff | None]:
     """Decompress, validate, and select tariffs without blocking the event loop."""
     try:
         records_value: object = json.loads(gzip.decompress(body))
@@ -756,18 +757,26 @@ def _parse_tariff_feed(
         raise InvalidProviderResponseError("NDW DOT-NL returned an invalid tariff list")
     records: list[object] = [record for record in records_value]
 
-    found: dict[str, ChargingTariff | None] = {}
+    found: dict[tuple[str, str], ChargingTariff | None] = {}
+    seen_updated: dict[tuple[str, str], str] = {}
     for record_value in records:
         if not isinstance(record_value, dict):
             raise InvalidProviderResponseError("NDW DOT-NL returned an invalid tariff")
         record = _string_mapping(record_value, "tariff")
         record_id = record.get("id")
-        if isinstance(record_id, str) and record_id in lookup_ids:
-            if record_id in found:
-                raise InvalidProviderResponseError(
-                    "NDW DOT-NL returned a duplicate tariff"
-                )
-            found[record_id] = _parse_tariff(cast(TariffRecord, record), now=now)
+        party_id = record.get("party_id")
+        if (
+            isinstance(party_id, str)
+            and isinstance(record_id, str)
+            and (party_id, record_id) in lookup_ids
+        ):
+            key = (party_id, record_id)
+            last_updated = record.get("last_updated")
+            updated_str = last_updated if isinstance(last_updated, str) else ""
+            if key in found and updated_str <= seen_updated.get(key, ""):
+                continue
+            seen_updated[key] = updated_str
+            found[key] = _parse_tariff(cast(TariffRecord, record), now=now)
     return found
 
 
@@ -912,7 +921,7 @@ def _tariff_description(value: object) -> str | None:
 
 
 def _with_station_tariff(
-    station: ChargingStation, tariffs: dict[str, ChargingTariff | None]
+    station: ChargingStation, tariffs: dict[tuple[str, str], ChargingTariff | None]
 ) -> ChargingStation:
     connectors: list[ChargingConnector] = []
     for connector in station.connectors:
@@ -926,7 +935,12 @@ def _with_station_tariff(
             )
             continue
 
-        records = [tariffs.get(tariff_id) for tariff_id in connector.tariff_ids]
+        records = [
+            tariffs.get((station.operator_id, tariff_id))
+            if station.operator_id is not None
+            else None
+            for tariff_id in connector.tariff_ids
+        ]
         group_tariffs = tuple(tariff for tariff in records if tariff is not None)
         connectors.append(
             replace(
